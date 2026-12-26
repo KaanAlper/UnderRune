@@ -23,6 +23,9 @@ import {loadRemakeAssets} from './remake/host/assets';
 import {setSourceText} from './remake/host/text';
 import {createPracticeBattle,practicePatterns,JEVIL_PATTERNS,type PracticeSession} from './remake/host/practice';
 import {EngineBattle,type Session} from './remake/host/engine';
+import {SourceGraphics} from './remake/host/source-graphics';
+import {loadChapterCode} from './remake/host/source-battle';
+import type {ChapterCode} from './remake/source/chapter';
 import {sourceEncounter,developmentEncounter,availabilityLabel,availableEncounters} from './remake/host/encounters';
 // Local dev server only: ?dev=1 also opens ported encounters that are not public yet. Production builds drop this.
 const devUnlock=import.meta.env.DEV&&new URLSearchParams(location.search).has('dev');
@@ -33,8 +36,8 @@ import {endCombat,findController,setHudMeasure} from './remake/deltarune/control
 import {KEY,gameOver,heroKris} from './remake/deltarune/battle';
 import type {EncounterRecord} from './game/types';
 import {TheaterState,TheaterView,THEATER_HITS} from './game/theater';
-import {GmInstance} from './remake/gm/runtime';
-import {choiceAt,deviceChoice,pointChoice} from './remake/deltarune/battle-end';
+import {GmInstance,type GmRuntime} from './remake/gm/runtime';
+import {choiceAt,deviceChoice,isGameOverRoom,pointChoice} from './remake/deltarune/battle-end';
 import {VictoryCard,victoryLines} from './game/battle-result';
 // During development, reading an instance variable nothing has set stops the battle with its name (as GameMaker does).
 // Development builds check every variable read (a Proxy, which slows drawing); ?nostrict measures them as the site runs.
@@ -74,6 +77,7 @@ let chat:ChatPanel|null=null;
  * start the next battle); game overs so far per battle (global.tempflag[3], which outlives a retry). */
 let victory:VictoryCard|null=null,outcomeShownAt=0,endingFaded=false;
 const gameOvers=new Map<string,number>();
+const chapterCodes=new Map<number,ChapterCode>();
 /** Per battle, what its retries keep (EngineBattle.session). */
 const sessions=new Map<string,Session>();
 /** UNDERTALE's game over theme plays on the failure screen in place of the chapter's own music, when it is installed. */
@@ -104,6 +108,13 @@ function renderRemakeFrame(){
  // A room with a smaller view (the failure screen's 320x240) fills the screen, scaled up.
  const scale=640/remake.rt.view.width;remakeCtx.setTransform(scale,0,0,scale,0,0);remake.rt.draw();remakeCtx.setTransform(1,0,0,1,0,0);
 }
+/** Routes a battle's sound to the page's audio. A battle on its chapter's own code starts its music itself, several
+ * tracks at a time, until the shared game over takes over. */
+function attachAudio(rt:GmRuntime,ownMusic?:()=>boolean){
+ rt.sound=(name,pitch,restart)=>audio.sourceEffect(name,pitch,restart);rt.soundLoop=name=>audio.sourceLoop(name);rt.soundStop=handle=>audio.sourceStop(handle);rt.soundPitch=(handle,pitch)=>audio.sourcePitch(handle,pitch);rt.soundGetPitch=handle=>audio.sourceGetPitch(handle);rt.stopAllSounds=()=>audio.stop();rt.soundTrackPosition=handle=>audio.sourceLoopPosition(handle);
+ rt.sourceAudio={pitch:(handle,value)=>audio.sourcePitch(handle,value),effect:(name,pitch,volume)=>audio.sourceEffect(name,pitch,false,volume),volume:(handle,value,frames)=>audio.sourceVolume(handle,value,frames),free:handle=>audio.sourceFree(handle),level:name=>audio.sourceLevel(name),music:name=>{if(ownMusic?.()){audio.streamPlay(name);return name;}const theme=GAME_OVER_THEME[name],track=theme&&audio.has(theme)?theme:name;audio.play(track);return track;},loop:handle=>audio.sourceSetLoop(handle),pause:handle=>audio.sourceTrackPause(handle),resume:handle=>audio.sourceTrackResume(handle),position:(handle,seconds)=>audio.sourcePosition(handle,seconds),playing:handle=>audio.sourcePlaying(handle)};
+ rt.globals.onChapter2TensionItemSound=(name:string,pitch:number,volume:number)=>audio.sourceEffect(name,pitch,false,volume);
+}
 async function launchRemake(record:EncounterRecord,loadout:Loadout){
  const encounter=playableEncounter(record.id);if(!encounter)throw Error('This encounter is still in development. Your preparation is saved.');
  if(busy)return;busy=true;error.hidden=true;loading.hidden=false;loading.textContent='* CONNECTING '+record.name.toUpperCase()+'...';const token=sceneWork.begin();
@@ -111,17 +122,16 @@ async function launchRemake(record:EncounterRecord,loadout:Loadout){
  remakeLoad=token;
  try{const remakeAssets=remakeCache.get(record.chapter)??await loadRemakeAssets(record.chapter);if(!sceneWork.current(token))return;remakeCache.set(record.chapter,remakeAssets);await audio.prepareEffects(remakeAssets.sounds,token.signal);const neoHost=isNeoEncounter(record.id)?(await import('./remake/host/neo')).installNeoHost:undefined;
   // Load each chapter's boss registry only when entering one of its battles.
-  const chapterHost=record.chapter===4?(await import('./remake/host/chapter4-bosses')).installChapter4BossHost:record.chapter===3?(await import('./remake/host/chapter3-bosses')).installChapter3BossHost:record.chapter===2&&!isNeoEncounter(record.id)?(await import('./remake/host/chapter2-bosses')).installChapter2BossHost:undefined;if(!sceneWork.current(token))return;closeBattle();setSourceText(remakeAssets.text);publicLoadout=structuredClone(loadout);
+  const chapterHost=record.chapter===4?(await import('./remake/host/chapter4-bosses')).installChapter4BossHost:record.chapter===3?(await import('./remake/host/chapter3-bosses')).installChapter3BossHost:record.chapter===2&&!isNeoEncounter(record.id)?(await import('./remake/host/chapter2-bosses')).installChapter2BossHost:undefined;const chapterCode=record.chapter===5?chapterCodes.get(5)??await loadChapterCode(5):undefined;if(chapterCode)chapterCodes.set(5,chapterCode);if(!sceneWork.current(token))return;closeBattle();if(chapterCode)audio.stop();else audio.play(encounter.music);setSourceText(remakeAssets.text);publicLoadout=structuredClone(loadout);
   // The game calls randomize() when it starts: every battle gets its own random seed (tests and comparisons fix it).
   // ?seed=N repeats a run exactly (comparisons with the original's recordings).
   const fixedSeed=new URLSearchParams(location.search).get('seed'),seed=fixedSeed!==null?Number(fixedSeed)>>>0:crypto.getRandomValues(new Uint32Array(1))[0];
-  remake=publicPractice?createPracticeBattle(remakeAssets.bank,equipment!.chapters[record.chapter],loadout,record.id,pattern,seed,{development:devUnlock,neoHost,chapterHost}):new EngineBattle(remakeAssets.bank,equipment!.chapters[record.chapter],loadout,record.id,seed,{development:devUnlock,neoHost,chapterHost,scoring:publicMode,rage:chosenRoute?.rage??false,gameOvers:gameOvers.get(record.id)??0,secretBossAttempts:prefs.fought.includes(record.id)?1:0,session:sessions.get(record.id)});input.setConfirmReleaseMode(chosenRoute?.confirmRelease??'logical');{const gfx=new CanvasGraphics(remakeCtx,remakeAssets.draw,remake.rt.view);remake.rt.gfx=gfx;setHudMeasure(text=>gfx.textWidth('fnt_mainbig',text));}remakePressed.clear();remakeReleased.clear();
+  const attach=(rt:GmRuntime)=>attachAudio(rt,chapterCode?()=>!isGameOverRoom(rt.room.name):undefined);
+  remake=publicPractice?createPracticeBattle(remakeAssets.bank,equipment!.chapters[record.chapter],loadout,record.id,pattern,seed,{development:devUnlock,neoHost,chapterHost,chapterCode,attach}):new EngineBattle(remakeAssets.bank,equipment!.chapters[record.chapter],loadout,record.id,seed,{development:devUnlock,neoHost,chapterHost,chapterCode,attach,scoring:publicMode,rage:chosenRoute?.rage??false,gameOvers:gameOvers.get(record.id)??0,secretBossAttempts:prefs.fought.includes(record.id)?1:0,session:sessions.get(record.id)});input.setConfirmReleaseMode(chosenRoute?.confirmRelease??'logical');{const gfx=new (chapterCode?SourceGraphics:CanvasGraphics)(remakeCtx,remakeAssets.draw,remake.rt.view);remake.rt.gfx=gfx;setHudMeasure(text=>gfx.textWidth('fnt_mainbig',text));}remakePressed.clear();remakeReleased.clear();
   remakeView=new BattleView(remakeCtx,remakeAssets.draw);remakeMenu=false;
-  remake.rt.sound=(name,pitch,restart)=>audio.sourceEffect(name,pitch,restart);remake.rt.soundLoop=name=>audio.sourceLoop(name);remake.rt.soundStop=handle=>audio.sourceStop(handle);remake.rt.soundPitch=(handle,pitch)=>audio.sourcePitch(handle,pitch);remake.rt.soundGetPitch=handle=>audio.sourceGetPitch(handle);remake.rt.stopAllSounds=()=>audio.stop();
-  remake.rt.sourceAudio={pitch:(handle,value)=>audio.sourcePitch(handle,value),effect:(name,pitch,volume)=>audio.sourceEffect(name,pitch,false,volume),volume:(handle,value,frames)=>audio.sourceVolume(handle,value,frames),free:handle=>audio.sourceFree(handle),music:name=>{const theme=GAME_OVER_THEME[name],track=theme&&audio.has(theme)?theme:name;audio.play(track);return track;},loop:handle=>audio.sourceSetLoop(handle),pause:handle=>audio.sourceTrackPause(handle),resume:handle=>audio.sourceTrackResume(handle),position:(handle,seconds)=>audio.sourcePosition(handle,seconds),playing:handle=>audio.sourcePlaying(handle)};
-  remake.rt.globals.onChapter2TensionItemSound=(name:string,pitch:number,volume:number)=>audio.sourceEffect(name,pitch,false,volume);
+  if(!(remake instanceof EngineBattle)&&!chapterCode)attachAudio(remake.rt);
   renderRemakeFrame();remakeTick=0;transition('remake');
- }catch(e){if(sceneWork.current(token))throw e;}finally{if(remakeLoad===token)remakeLoad=null;if(sceneWork.finish(token)){busy=false;loading.hidden=true;input.clear();clock.reset();}}
+ }catch(e){if(sceneWork.current(token)){audio.stop();throw e;}}finally{if(remakeLoad===token)remakeLoad=null;if(sceneWork.finish(token)){busy=false;loading.hidden=true;input.clear();clock.reset();}}
 }
 async function launchNative(record:EncounterRecord,ini:string){
  if(busy)throw Error('Another battle is loading.');busy=true;error.hidden=true;loading.hidden=false;loading.textContent='* '+record.name.toUpperCase()+' / LOADING ORIGINAL ENGINE...';const token=sceneWork.begin();
@@ -268,8 +278,8 @@ function remakeInput(keys:InputFrame){
    // C reaches the game code as a key press on its next frame (button3_p), as the original reads it.
    if(remakeMenu)remake.rt.input.pressed.add(KEY.c);
    remakeMenu=false;remake.step();renderRemakeFrame();
-   // The win's fade-out (obj_endbattle) takes the music with it.
-   if(remake instanceof EngineBattle&&remake.ending==='victory'&&!endingFaded){endingFaded=true;audio.fadeOut(500);}
+   // The battle's fade-out (obj_endbattle) takes the music with it.
+   if(remake instanceof EngineBattle&&remake.ending&&!isGameOverRoom(remake.rt.room.name)&&!endingFaded){endingFaded=true;audio.fadeOut(500);}
    if(remake.outcome){showOutcome();return;}
   }
 }
@@ -287,7 +297,7 @@ const scenes=new SceneMachine<Scene,InputFrame>('theater',{
  room:{enter:enterLobby,exit(){},input:roomInput,draw(){renderer.room(chapter,catalog.length);}},
  menu:{enter(){enterLobby();selection=Math.min(selection,menuRecords().length-1);},exit(){},input:menuInput,draw(){renderer.clear();}},
  native:ownedScene(()=>native,{enter(){audio.stopMenu();native?.mute(prefs.muted);native?.focus();},exit:closeBattle,input(){},draw(){}}),
- remake:ownedScene(()=>remake,{enter(){const encounter=remake&&playableEncounter(remake.id);if(encounter)audio.play(encounter.music);},exit:closeBattle,input:remakeInput,draw:drawRemake}),
+ remake:ownedScene(()=>remake,{enter(){/* The battle's music started with it (launchRemake). */},exit:closeBattle,input:remakeInput,draw:drawRemake}),
 },resetSceneInput);
 function step(){
  frame++;

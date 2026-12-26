@@ -22,18 +22,20 @@ import {chapter2StartStats} from '../deltarune/chapter2';
 import {chapter3StartStats} from '../deltarune/chapter3';
 import {chapter4StartStats} from '../deltarune/chapter4';
 import {withHook} from '../deltarune/rules';
-/** Globals and flags a retry keeps: the Knight's loss advice and UltraHeal's growth survive GO BACK's room change. */
-const SESSION={globals:['knight_battle_losses','elninalosscount','justice_reached_25_first_time','justice_reached_50_first_time','justice_reached_75_first_time','justice_attacked_twice','justice_healed','justice_rudebuster','justice_item','justice_attempts'],flags:[1045,1263,1264]} as const;
-export type Session={globals:Record<string,unknown>;flags:Record<number,number>};
+/** Globals a retry keeps because the game keeps them outside its save (or returns without scr_tempload). */
+const SESSION_GLOBALS=['knight_battle_losses','elninalosscount','justice_reached_25_first_time','justice_reached_50_first_time','justice_reached_75_first_time','justice_attacked_twice','justice_healed','justice_rudebuster','justice_item','justice_attempts'] as const;
+export type Session={globals:Record<string,unknown>;flags:Record<number,number>;tempflags?:number[]};
 import type {installNeoHost} from './neo';
 import type {installChapter2BossHost} from './chapter2-bosses';
 import {initializeChapter2SmallFaces} from '../deltarune/chapter2-enemy';
+import {resolveSourceSetup,sourceInput,startSourceBattle,type SourceSetup} from './source-battle';
+import type {ChapterCode,SourceChapter} from '../source/chapter';
 import {BattleRunTracker,type RunRecord} from '../../game/battle-run';
 import {GAME_END_ROOM,RETRY_ROOM,endBattle,gotoGameOverRoom,hasCommittedGiveUp,isGameOverRoom} from '../deltarune/battle-end';
 
 /** The encounters whose enemies run on the engine, with their scr_encountersetup number and room. */
-const ENGINE:Record<string,{n:number;room:string;backdrop:boolean;presentation?:(rt:GmRuntime)=>void}>={
- 'ch4-160':{n:160,room:'room_battletest',backdrop:false},
+const ENGINE:Record<string,{n:number;room:string;backdrop:boolean;presentation?:(rt:GmRuntime)=>void;/** Flags that survive a retry because the encounter rematches without scr_tempload. */sessionFlags?:readonly number[]}>={
+ 'ch4-160':{n:160,room:'room_battletest',backdrop:false,sessionFlags:[853,1045]},
  'ch2-61':{n:61,room:'room_dw_mansion_b_east',backdrop:false},
  'ch2-61-weird':{n:61,room:'room_dw_mansion_fountain',backdrop:false},
  'ch2-57':{n:57,room:'room_dw_mansion_east_2f_d',backdrop:true},
@@ -53,7 +55,7 @@ const ENGINE:Record<string,{n:number;room:string;backdrop:boolean;presentation?:
  'ch2-83':{n:83,room:'room_dw_city_mice3_transformed_new2F',backdrop:true},
  'ch2-71':{n:71,room:'room_dw_castle_dojo',backdrop:true},
  'ch2-89':{n:89,room:'room_dw_castle_dojo',backdrop:true},
- 'ch3-115':{n:115,room:'room_dw_snow_zone',backdrop:true},
+ 'ch3-115':{n:115,room:'room_dw_snow_zone',backdrop:true,sessionFlags:[1045,1263,1264]},
  'ch3-113':{n:113,room:'room_battletest',backdrop:true},
  'ch1-2':{n:2,room:'room_field_start',backdrop:true},
  'ch1-8':{n:8,room:'room_forest_area3',backdrop:true},
@@ -64,7 +66,7 @@ const ENGINE:Record<string,{n:number;room:string;backdrop:boolean;presentation?:
  'ch1-31':{n:31,room:'room_field_secret1',backdrop:true,presentation:installSusieLancerPresentation},
  'ch1-40':{n:40,room:'room_castle_throneroom',backdrop:true},
 };
-export const runsOnEngine=(id:string)=>id in ENGINE;
+export const runsOnEngine=(id:string)=>id in ENGINE||!!resolveSourceSetup(id);
 /** A chapter's boss host: its object table and boss objects, installed on the battle's runtime. */
 type ChapterHost=(rt:GmRuntime,options:{room:string})=>{objects:Record<string,GmObjectDef>;enter:(enemy:GmInstance)=>void};
 /** Each chapter's party stats at its start (Chapter 1's: BASE). */
@@ -87,7 +89,7 @@ export function engineEnemies(id:string):Record<string,GmObjectDef>{
  return {obj_checkers_enemy:checkersEnemy};
 }
 /** The original room an engine battle stands for (GML room): some enemies check it (K.Round's story flags). */
-export const engineRoom=(id:string)=>ENGINE[id]?.room??'';
+export const engineRoom=(id:string)=>ENGINE[id]?.room??resolveSourceSetup(id)?.room??'';
 export class EngineBattle{
  readonly rt:GmRuntime;readonly name:string;readonly party:readonly number[];
  paused=false;outcome:'victory'|'defeat'|null=null;turn=0;
@@ -97,17 +99,27 @@ export class EngineBattle{
  afterDefeat:'retry'|'menu'|null=null;
  readonly scoring:BattleRunTracker|null;result:RunRecord|null=null;
  private scoreFinished=false;
- constructor(bank:SpriteBank,readonly equipment:EquipmentSource,readonly loadout:Loadout,readonly id:string,seed=11,options:{development?:boolean;neoHost?:typeof installNeoHost;chapterHost?:ChapterHost;chapter2Host?:ChapterHost;scoring?:boolean;rage?:boolean;gameOvers?:number;secretBossAttempts?:number;session?:Session}={}){
-  const encounter=options.development?developmentEncounter(id):sourceEncounter(id),setup=ENGINE[id];
-  if(!encounter||!setup)throw Error('This battle is not available yet.');
+ /** Set for the battles that run on their chapter's own compiled code (source-battle.ts). */
+ private bag:number[]=[];
+ private readonly source:{chapter:SourceChapter;setup:SourceSetup}|null=null;
+ constructor(bank:SpriteBank,readonly equipment:EquipmentSource,readonly loadout:Loadout,readonly id:string,seed=11,options:{development?:boolean;chapterCode?:ChapterCode;/** Connects sound before the battle's first Create events, which start its music. */attach?:(rt:GmRuntime)=>void;neoHost?:typeof installNeoHost;chapterHost?:ChapterHost;chapter2Host?:ChapterHost;scoring?:boolean;rage?:boolean;gameOvers?:number;secretBossAttempts?:number;session?:Session}={}){
+  const encounter=options.development?developmentEncounter(id):sourceEncounter(id),setup=ENGINE[id],sourceSetup=resolveSourceSetup(id);
+  if(!encounter||!setup&&!sourceSetup)throw Error('This battle is not available yet.');
   const neoRoute=id==='ch2-61'||id==='ch2-61-weird';
   if(neoRoute&&!options.neoHost)throw Error('Load the Chapter 2 source host before starting NEO.');
   const host=options.chapterHost??options.chapter2Host;
-  if(encounter.chapter>=2&&!neoRoute&&!host)throw Error(`Load the Chapter ${encounter.chapter} boss host before starting this battle.`);
+  if(encounter.chapter>=2&&!neoRoute&&!host&&!sourceSetup)throw Error(`Load the Chapter ${encounter.chapter} boss host before starting this battle.`);
   validateLoadout(loadout,equipment);
   this.rt=new GmRuntime(bank,{seed});this.name=encounter.name;this.party=encounter.party;
   const rt=this.rt,gear=(list:typeof equipment.weapons,id:number)=>list.find(g=>g.id===id);
-  rt.globals.chapter=encounter.chapter;
+  rt.globals.chapter=encounter.chapter;options.attach?.(rt);
+  if(sourceSetup){
+   if(!options.chapterCode)throw Error(`Load the Chapter ${encounter.chapter} battle code before starting this battle.`);
+   const chapter=startSourceBattle(rt,options.chapterCode,encounter,sourceSetup,loadout,{tempflags:options.session?.tempflags,gameOvers:options.gameOvers??0});
+   this.source={chapter,setup:sourceSetup};
+   this.scoring=options.scoring&&!options.development?new BattleRunTracker(id,loadout,rt.globals,undefined,{storyDepartures:true}):null;
+   this.bag=[...rt.globals.item];return;
+  }
   const neo=neoRoute?options.neoHost!(rt,{rage:options.rage,weird:id==='ch2-61-weird'}):undefined;
   const chapterHost=encounter.chapter>=2&&!neo?host!(rt,{room:setup.room}):undefined;
   rt.room.name=setup.room;
@@ -136,6 +148,8 @@ export class EngineBattle{
   }
   // Restore persistent spell progression before the controller builds the spell menus.
   if(options.session){Object.assign(rt.globals,options.session.globals);for(const [i,v] of Object.entries(options.session.flags))rt.globals.flag[Number(i)]=v;}
+  // Flags of the play session: the King remembers the ACTs he has seen.
+  if(options.session?.tempflags)rt.globals.tempflag=[...options.session.tempflags];
   neo?.initialize();
   encounterSetup(rt,setup.n,neo?{'obj_spamton_neo_enemy':neo.objects.obj_spamton_neo_enemy}:chapterHost?chapterHost.objects:engineEnemies(id));
   if(setup.backdrop)rt.create(b.battleBack,0,0);
@@ -153,28 +167,33 @@ export class EngineBattle{
   // scr_get_knight_total_attempts: how many times this secret boss has been fought before (save slots in dr.ini).
   rt.globals.secretbossattempts=options.secretBossAttempts??0;
  }
- /** What outlives a retry, as it does in the game (which returns to the room without loading): see SESSION. */
+ /** What outlives a retry, as it does in the game (which returns to the room without loading): see SESSION_GLOBALS. */
  session():Session{
   const g=this.rt.globals,out:Session={globals:{},flags:{}};
-  for(const k of SESSION.globals)if(k in g)out.globals[k]=g[k];
-  for(const i of SESSION.flags)if(g.flag[i]!==undefined)out.flags[i]=g.flag[i];
+  for(const k of SESSION_GLOBALS)if(k in g)out.globals[k]=g[k];
+  out.tempflags=[...g.tempflag];
+  for(const i of ENGINE[this.id]?.sessionFlags??[])if(g.flag[i]!==undefined)out.flags[i]=g.flag[i];
   return out;
  }
+ /** The chapter's own objects and scripts, for a battle that runs on them. */
+ get sourceChapter():SourceChapter|undefined{return this.source?.chapter;}
  get enemy():GmInstance|undefined{return this.rt.byId(this.rt.globals.monsterinstance[0]);}
  /** A short label for the status line: whose turn it is. */
  get phase(){
   const g=this.rt.globals;
   if(this.outcome)return this.outcome;
-  if(this.ending==='defeat')return 'game over';
+  if(this.ending==='defeat')return isGameOverRoom(this.rt.room.name)?'game over':'defeat';
   if(g.myfight===0)return 'command';
   if(g.myfight===1)return 'attack';
   if(g.myfight===3)return 'act';
   if(g.myfight===4)return 'spells';
-  if(g.myfight===7)return 'victory';
+  if(g.myfight===7)return g.flag[36]===1?'defeat':'victory';
   if(g.mnfight===1)return 'enemy talk';
   if(g.mnfight===2)return 'enemy attack';
   return 'battle';
  }
+ /** flag[36] = 1 marks a battle that ended in defeat without entering room_gameover (the Dojo). */
+ private battleResult():'victory'|'defeat'{return this.rt.globals.flag[36]===1?'defeat':'victory';}
  /** One game frame. Keys reach the game through rt.input (held, and pressed this frame). */
  step(){
   if(this.paused||this.outcome)return;
@@ -183,36 +202,55 @@ export class EngineBattle{
   // Only source-declared endings may consume confirm here. Generic fields such as endcon/sparecon
   // also occur during attacks and ACTs, including phases which can return to combat.
   if(confirmSkip){
-   if(this.ending==='victory'){this.skipVictory();return;}
+   if(this.ending&&!isGameOverRoom(rt.room.name)){this.skipEnding();return;}
    const endingText=withHook(rt,'canSkipEndingText').some(([e,h])=>h(e,rt));
    if(endingText){
     destroyWriters(rt);
     for(const i of rt.instances)if(i.live&&(i.object.name==='obj_battle_blcon'||i.object.name==='obj_battleblcon'))rt.destroy(i);
    }
   }
+  if(this.source&&!this.ending)sourceInput(rt);
   g.time+=1;rt.step();
+  if(this.source&&!this.ending)this.countUsedItems();
   // Let the controller apply its normal rewards, revival and chapter hooks before removing its text.
   const c=findController(rt);
   this.scoring?.frame(g);
   for(const [e,h] of withHook(rt,'scoringOutcome')){const how=h(e,rt);if(how){this.finishScore(how);break;}}
-  if(c?.victoried===1)this.finishScore('victory');
-  if(confirmSkip&&c?.victoried===1){this.skipVictory();return;}
+  if(c?.victoried===1)this.finishScore(this.battleResult());
+  if(confirmSkip&&c?.victoried===1){this.skipEnding();return;}
   if(before===2&&g.mnfight===0&&!this.ending)this.turn+=1;
   const room=rt.pendingRoom;
-  if(room==='battle_end'&&!this.ending)this.end('victory');
+  if(room==='battle_end'&&!this.ending)this.end(this.battleResult());
+  if(this.source&&!this.ending){
+   if(rt.exists(endBattle))this.end('victory');
+   // Some battles hand over to a scene outside the battle: reaching it is the win.
+   else if(room!==null&&room===this.source.setup.victoryRoom){this.end('victory');rt.pendingRoom=null;this.outcome='victory';}
+   // The fight goes on in another room (Flowery's climb).
+   else if(room!==null&&this.source.chapter.enterRoom(room))rt.pendingRoom=null;
+   // The game over's rooms are the shared ones, which Chapter 5 keeps as Chapter 4 has them.
+   else if(isGameOverRoom(room)){this.source.chapter.resetDrawing();g.chapter=Math.min(4,g.chapter);}
+  }
   if(!this.ending)for(const [e,h] of withHook(rt,'battleOutcome')){const how=h(e,rt);if(how){this.end(how);this.outcome=how;break;}}
-  if(this.ending==='victory'&&!rt.exists(endBattle))this.outcome='victory';
+  if(this.ending&&!isGameOverRoom(rt.room.name)&&!rt.exists(endBattle))this.outcome=this.ending;
   if(isGameOverRoom(room)){rt.pendingRoom=null;if(!this.ending)this.end('defeat');gotoGameOverRoom(rt,room!);}
   if(room===RETRY_ROOM||room===GAME_END_ROOM||(this.ending==='defeat'&&hasCommittedGiveUp(rt))){this.afterDefeat=room===RETRY_ROOM?'retry':'menu';this.outcome='defeat';}
  }
- /** Skip presentation only once the source has committed victory (including its reward setup). */
- private skipVictory(){
-  const rt=this.rt,c=findController(rt);
+ /** The bag only loses an item when its use is carried out (the menu works on a copy), whichever command spent it. */
+ private countUsedItems(){
+  const now:number[]=this.rt.globals.item,left=[...now];
+  if(now.length===this.bag.length&&now.every((v,i)=>v===this.bag[i]))return;
+  for(const item of this.bag){const at=left.indexOf(item);if(at>=0)left.splice(at,1);else if(item>0)this.scoring?.itemUsed(item);}
+  this.bag=[...now];
+ }
+ /** Skip presentation only once the source has committed its battle end (including any reward setup). */
+ private skipEnding(){
+  const rt=this.rt,c=findController(rt),how=this.ending??this.battleResult();
+  if(this.source){if(!this.ending)this.end(how);this.outcome=how;return;}
   destroyWriters(rt);for(const f of rt.all(face))rt.destroy(f);
   if(c){c.intro=2;c.bp=0;if(rt.pendingRoom!=='battle_end')endCombat(c,rt);}
   for(const eb of rt.all(endBattle))rt.destroy(eb);
-  if(!this.ending)this.end('victory');
-  this.outcome='victory';
+  if(!this.ending)this.end(how);
+  this.outcome=how;
  }
  /** The run is scored when the battle itself ends, not after the ending plays. */
  private end(how:'victory'|'defeat'){this.ending=how;this.finishScore(how);}

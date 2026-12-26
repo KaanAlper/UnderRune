@@ -6,12 +6,15 @@ import {sourceText} from '../../host/text';
 /** Source encounter branches in shared hero/controller scripts belong to this encounter. */
 export function hammerHooks(object:(name:string)=>GmObjectDef,host:HammerAttackHost):BattleHooks{return {
  defeatedByDamage:false,takesImmediateItem:()=>true,suppressesRudeBusterFlash:true,
- scoringOutcome:s=>s.endcon>=1?'victory':undefined,
+ scoringOutcome:s=>s.endcon>=1&&s.end_cutscene_version===1?'victory':undefined,
+ onGameOver:(_s,rt)=>{rt.globals.flag[853]=(rt.globals.flag[853]??0)+1;},
  canSkipEndingText:s=>s.endcon>=1,
  soulEntry:(_s,rt)=>{const h=rt.first(object('obj_herosusie'));if(!h)throw Error('Hammer soul entry requires Susie');return [h.x-250,h.y+40];},
  soulReturnsTo:(_s,rt)=>{const h=rt.first(object('obj_herosusie'));if(!h)throw Error('Hammer soul return requires Susie');return [h.x-150,h.y+40];},
  onControllerCreate:(_s,c)=>{c.questionmercy[0]=1;},
  blocksControllerStep:(s)=>!(s.endcon===5&&s.endtimer>=105)&&s.end_cutscene_version===1&&((s.endcon>0&&s.endtimer>0)||s.endcon>1),
+ keepsUsedItems:true,
+ softensHit:(_s,_rt,d)=>d<5?5:undefined,
  onPartyHit:s=>{s.gothitlastturn++;},
  prepareContactDamageText:(_s,b)=>{if(b.tdamage<5)b.tdamage=5;if(b.hpdiff<5)b.hpdiff=5;},
  takesFightBar:(s,bar,rt)=>{bar.points[0]=0;Object.assign(s,{state:13,sprite:'spr_gerson_teleport',imageXscale:3,imageYscale:3,imageSpeed:1});s.x+=40;s.y+=30;host.call(s,'snd_play_pitch','motor_swing_down',1.4);return false;},
@@ -22,7 +25,9 @@ export function hammerHooks(object:(name:string)=>GmObjectDef,host:HammerAttackH
  onSpellCast:(s,_hero,_rt,spell)=>{if(spell===4&&s.justice_rudebuster<1)s.justice_rudebuster++;},
  modifyHealSpell:(_s,h,rt,spell,amount)=>spell===11?rt.globals.battlemag[h.caster]*2+22+2*rt.globals.flag[1045]:amount,
  afterHealSpell:(s,_h,rt,spell)=>{if(spell!==11)return;if(s.justice_healed<1)s.justice_healed++;s.progress+=9;s.mercylaughcon=1;s.mercylaughcount=9;if(s.susieusedultimateheal===0)s.susieusedultimateheal=1;rt.globals.spelldelay=70;},
- afterSpellText:(_s,_h,rt,spell)=>{if(spell<200)return;const g=rt.globals,insert=[203,204,217].includes(spell)?1:2,index=g.msg[0].length-insert-1;g.msg[0]=g.msg[0].slice(0,index)+sourceText('scr_spelltext_slash_scr_spelltext_gml_351_0')+g.msg[0].slice(index);g.msg[1]=sourceText('scr_spelltext_slash_scr_spelltext_gml_383_0');},
+ afterSpellText:(_s,_h,rt,spell)=>{if(spell<200)return;const g=rt.globals;
+  if(spell===227)g.msg[0]=sourceText('scr_spelltext_slash_scr_spelltext_gml_357_0').replace('~1',g.charname[g.char[_h.caster]]);
+  const insert=[203,204,217].includes(spell)?1:2,index=g.msg[0].length-insert-1;g.msg[0]=g.msg[0].slice(0,index)+sourceText('scr_spelltext_slash_scr_spelltext_gml_351_0')+g.msg[0].slice(index);g.msg[1]=sourceText('scr_spelltext_slash_scr_spelltext_gml_383_0');},
  onRudeBusterCreate:(s,b)=>{if(s.rudebusterhitcount!==s.rudebusterhitcountmax)b.speedmax=6;b.gersonoffset=-10;b.x+=20;b.y-=20;},
  aimsRudeBuster:(_s,rt,b)=>{const target=rt.byId(host.call(b,'instance_find',b.target,0))!;b.targetx=200+target.x+rt.spriteWidth(target)/2;b.targety=target.y+rt.spriteHeight(target)/2;return true;},
  onRudeBusterFlightStart:(s,b,rt)=>{if(s.rudebusterhitcount===s.rudebusterhitcountmax){b.friction=-5;const t=rt.byId(host.call(b,'instance_find',b.target,0))!;b.targety=t.y-60+rt.spriteHeight(t)/2;}},

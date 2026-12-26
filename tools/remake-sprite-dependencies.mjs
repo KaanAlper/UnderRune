@@ -7,9 +7,11 @@ export function remakeSpriteDependencies(source,objects,spriteNames=new Set()){
  // Portrait expressions are named dynamically; expand numeric variants from this chapter only.
  for(const [,prefix] of source.matchAll(/\bbyExpression\(\s*['"]([A-Za-z0-9_]+)['"]/g)){
   if(!spriteNames.has(prefix))names.delete(prefix);
-  for(const name of spriteNames)if(name.startsWith(prefix)&&/^\d+$/.test(name.slice(prefix.length)))names.add(name);
+  for(const name of spriteNames)if(name.startsWith(prefix)&&/^(\d+|[A-Z])$/.test(name.slice(prefix.length)))names.add(name);
  }
- const referencedObjects=new Set(source.match(/\bobj_[A-Za-z0-9_]+/g)??[]);
+ // Numbered families: `spr_name${n}`.
+ for(const [,prefix] of source.matchAll(/`(spr_[A-Za-z0-9_]+)\$\{/g))for(const name of spriteNames)if(name.startsWith(prefix)&&/^\d+$/.test(name.slice(prefix.length)))names.add(name);
+ const referencedObjects=new Set(source.match(/\b(?:obj|o)_[A-Za-z0-9_]+/g)??[]);
  for(const object of objects)if(referencedObjects.has(object.name))for(const field of ['sprite','mask'])if(object[field])names.add(object[field]);
  return names;
 }

@@ -22,6 +22,7 @@ function restoreMotion(rt:GmRuntime){
 // run with LONG_PARITY=1.
 const LONG=process.env.LONG_PARITY==='1';
 const runs=fs.existsSync('.tools/oracle')?fs.readdirSync('.tools/oracle').filter(f=>/^ch3-115-s11-god[a-z-]*\.ndjson$/.test(f)&&(LONG||!/long\.ndjson$/.test(f))).map(f=>f.replace(/\.ndjson$/,'')):[];
+if(!runs.length)describe.skip('Roaring Knight against the original (local recordings absent)',()=>{it('requires local recordings',()=>{});});
 for(const name of runs){
  const RUN='.tools/oracle/'+name;
  describe.skipIf(!chapter2RecordingReady(RUN,3))(`Roaring Knight against the original (local recording ${name})`,()=>{

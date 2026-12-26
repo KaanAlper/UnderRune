@@ -4,7 +4,7 @@
 // The side-B route's poses are left out with the route itself.
 import {gmArray,type GmInstance,type GmRuntime} from '../../gm/runtime';
 import {C} from '../../gm/graphics';
-import {lengthdirX,lengthdirY,pointDirection} from '../../gm/math';
+import {gt,lengthdirX,lengthdirY,pointDirection} from '../../gm/math';
 import {afterimage,afterimageGrow,darkMarker,heart,marker} from '../../deltarune/battle';
 import {findController} from '../../deltarune/controller';
 import {drawBodyPart,mergeColor,scriptDelayedOn,setVar,snd} from '../../deltarune/chapter2-battle';
@@ -431,7 +431,7 @@ export function neoBodyDraw(s:GmInstance,rt:GmRuntime){
     if((t>=4&&t<=10)||(t>=20&&t<=26))shakevar=-12+rt.random.random(24);
    }
    s.funnycheattimer2+=1;
-   if(s.funnycheattimer2>=10&&s.imageAlpha>0.6){smoke(s,rt,-1,-2);s.funnycheattimer2=0;}
+   if(s.funnycheattimer2>=10&&gt(s.imageAlpha,0.6)){smoke(s,rt,-1,-2);s.funnycheattimer2=0;}
   }
   const expand=i===5?s.headexpand:0,sb=s.scalebonus;
   const px=s.x+s.partx[i]*s.facing+s.partxoff[i]*s.facing+s.lastxoff+shakevar,py=s.y+s.party[i]+s.partyoff[i]-shakevar;

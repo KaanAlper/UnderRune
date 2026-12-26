@@ -100,11 +100,11 @@ describe.skipIf(!hasSourceText())('battle ending confirmation',()=>{
   const b=battle();gameOver(b.rt);b.step();
   b.rt.globals.chapter=chapter;gotoGameOverRoom(b.rt,'PLACE_FAILURE');
   const failure=b.rt.first(deviceFailure)!;failure.EVENT=5;b.rt.globals.choice=1;
-  const result=b.result;b.rt.globals.flag[1045]=4;
+  const result=b.result;b.rt.globals.tempflag[5]=1;
   b.step();
   expect(b.afterDefeat).toBe('menu');expect(b.outcome).toBe('defeat');
   expect(b.result).toBe(result);expect(b.result).toBeNull();
-  expect(b.session().flags[1045]).toBe(4);
+  expect(b.session().tempflags?.[5]).toBe(1);
   expect(failure.EVENT).toBe(27);expect(b.rt.exists(writer)).toBe(true);
  });
  it('returns the Knight GO FORWARD choice to the menu after applying its source side effects',()=>{

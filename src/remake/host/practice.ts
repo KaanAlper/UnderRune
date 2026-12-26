@@ -10,6 +10,8 @@ import {EngineBattle} from './engine';
 import type {installNeoHost} from './neo';
 import {HAMMER_PATTERNS} from './hammer-practice';
 import {WEATHER_PATTERNS} from './weather-practice';
+import {createSourcePractice,sourcePracticePatterns} from './source-practice';
+import type {ChapterCode} from '../source/chapter';
 
 // Practice selections follow obj_joker Other_15; this host is not the full battle AI or command menu.
 export const JEVIL_PATTERNS=[
@@ -393,8 +395,8 @@ const PRACTICE_PATTERNS:Readonly<Record<string,readonly PracticePattern[]>>={
  'ch4-160':HAMMER_PATTERNS,
 };
 
-export function practicePatterns(encounterId:string):readonly PracticePattern[]{
- return PRACTICE_PATTERNS[encounterId]??[];
+export function practicePatterns(encounterId:string):readonly {name:string}[]{
+ return PRACTICE_PATTERNS[encounterId]??sourcePracticePatterns(encounterId);
 }
 
 export interface PracticeSession{
@@ -418,9 +420,10 @@ export function createPracticeBattle(
  encounterId:string,
  pattern=0,
  seed=11,
- options:{development?:boolean;neoHost?:typeof installNeoHost;chapterHost?:ChapterHost}={},
+ options:{development?:boolean;neoHost?:typeof installNeoHost;chapterHost?:ChapterHost;chapterCode?:ChapterCode;attach?:(rt:GmRuntime)=>void}={},
 ):PracticeSession{
  if(encounterId==='ch1-25')return createJevilPractice(bank,equipment,loadout,pattern,seed);
+ if(sourcePracticePatterns(encounterId).length)return createSourcePractice(bank,equipment,loadout,encounterId,pattern,seed,options);
  const patterns=PRACTICE_PATTERNS[encounterId];
  const selected=patterns?.[pattern];
  if(!selected)throw Error('Choose a practice pattern.');

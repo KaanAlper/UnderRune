@@ -15,23 +15,23 @@ interface Bounds{left:number;top:number;right:number;bottom:number}
 
 /** GameMaker colours are 0xBBGGRR. */
 export const css=(c:number)=>`rgb(${c&255},${(c>>8)&255},${(c>>16)&255})`;
-const frameAt=(s:SpriteFrames,frame:number)=>{const n=s.frames.length;return n?s.frames[((Math.floor(frame)%n)+n)%n]:null;};
+export const frameAt=(s:SpriteFrames,frame:number)=>{const n=s.frames.length;return n?s.frames[((Math.floor(frame)%n)+n)%n]:null;};
 const MULTIPLY_BYTES=Uint8Array.from({length:65536},(_,i)=>Math.round((i>>8)*(i&255)/255));
 
 export class CanvasGraphics implements GmGraphics{
- private surfaces=new Map<number,HTMLCanvasElement>();
- private targetSurface:number|null=null;
- private generated=new Map<string,SpriteFrames>();
- private generatedPages=new Map<string,number>();
- private pages:CanvasImageSource[];
- private screen:CanvasRenderingContext2D;
+ protected surfaces=new Map<number,HTMLCanvasElement>();
+ protected targetSurface:number|null=null;
+ protected generated=new Map<string,SpriteFrames>();
+ protected generatedPages=new Map<string,number>();
+ protected pages:CanvasImageSource[];
+ protected screen:CanvasRenderingContext2D;
  readonly assets:DrawAssets;
  private tints=new Map<string,HTMLCanvasElement>();
- private fogs=new Map<string,HTMLCanvasElement>();
+ protected fogs=new Map<string,HTMLCanvasElement>();
  /** Ordinary screen drawing keeps its existing fast Canvas path. Offscreen targets retain GPU RGBA bytes. */
  private composite:GlobalCompositeOperation='source-over';
  private writeAlpha=true;
- private mode:BlendMode='normal';
+ protected mode:BlendMode='normal';
  private testAlpha=false;
  private useLinearAlpha=false;
  linearAlpha(enabled:boolean){this.useLinearAlpha=enabled;}
@@ -47,8 +47,8 @@ export class CanvasGraphics implements GmGraphics{
  private maskAlpha(x:number,y:number){return this.targetSurface===null&&this.screenAlphaMask?this.screenAlphaMask[y*this.screen.canvas.width+x]/255:undefined;}
  private raster:CanvasRenderingContext2D|null=null;
  private scratch:HTMLCanvasElement|null=null;
- private surfacePixels=new Map<number,ImageData>();
- private dirtySurfaces=new Set<number>();
+ protected surfacePixels=new Map<number,ImageData>();
+ protected dirtySurfaces=new Set<number>();
  private rasterSize:{width:number;height:number}|null=null;
  private opaqueFrames=new WeakMap<FrameRef,boolean>();
  private framePixels=new WeakMap<FrameRef,ImageData>();
@@ -56,17 +56,17 @@ export class CanvasGraphics implements GmGraphics{
  private stackedFrames=new WeakMap<FrameRef,Map<number,ImageData>>();
  private solidImages=new WeakSet<ImageData>();
  /** Only proven fully opaque Canvas targets may use native multiply/add compositing. */
- private gpuOpaque=new Set<number>();
+ protected gpuOpaque=new Set<number>();
  private byteTints=new Map<string,Uint8Array>();
  private radialPatches=new Map<string,ImageData>();
  private radialPatchBytes=0;
- private triCanvas:HTMLCanvasElement|null=null;
- private triCtx:CanvasRenderingContext2D|null=null;
+ protected triCanvas:HTMLCanvasElement|null=null;
+ protected triCtx:CanvasRenderingContext2D|null=null;
  private pendingCircles=new Map<number,[number,number,number,number,number][]>();
  private distMaps=new Map<string,{dist:Uint16Array;maxD:number}>();
- private surfacePeriod=new Map<number,string>();
+ protected surfacePeriod=new Map<number,string>();
  private sampleClip:{r:number;b:number}|null=null;
- private clearedZero=new Set<number>();
+ protected clearedZero=new Set<number>();
  private pendingTiles=new Map<number,{args:unknown[];count:number}>();
  private readonly aLut=new Uint8Array(256);
  private readonly dLut=new Float64Array(256);
@@ -83,7 +83,7 @@ export class CanvasGraphics implements GmGraphics{
    Object.defineProperty(this,key,{value:(...args:unknown[])=>this.paint(()=>draw(...args),()=>this.bounds(key,args),key,args)});
   }
  }
- private get targetContext(){return this.raster??(this.targetSurface===null?this.screen:this.surfaces.get(this.targetSurface)!.getContext('2d')!);}
+ protected get targetContext(){return this.raster??(this.targetSurface===null?this.screen:this.surfaces.get(this.targetSurface)!.getContext('2d')!);}
  /** Public context reads observe all queued surface draws; internal drawing keeps raw RGBA authoritative. */
  get ctx(){if(!this.raster&&this.targetSurface!==null)this.flushSurface(this.targetSurface);return this.targetContext;}
  private flushTiles(id:number){
@@ -173,15 +173,15 @@ export class CanvasGraphics implements GmGraphics{
   }
   this.dirtySurfaces.add(id);
  }
- private flushSurface(id:number){
+ protected flushSurface(id:number){
   this.flushCircles(id);
   if(!this.dirtySurfaces.has(id))return;
   const surface=this.surfaces.get(id),pixels=this.surfacePixels.get(id);
   if(!surface||!pixels)throw Error('Missing dirty surface');
   surface.getContext('2d')!.putImageData(pixels,0,0);this.dirtySurfaces.delete(id);
  }
- private get vx(){return this.targetSurface===null?this.view.x:0;}
- private get vy(){return this.targetSurface===null?this.view.y:0;}
+ protected get vx(){return this.targetSurface===null?this.view.x:0;}
+ protected get vy(){return this.targetSurface===null?this.view.y:0;}
  surfaceCreate(id:number,width:number,height:number){const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d',{willReadFrequently:true})!.imageSmoothingEnabled=false;this.surfaces.set(id,canvas);this.surfacePixels.delete(id);this.dirtySurfaces.delete(id);this.gpuOpaque.delete(id);}
  surfaceTarget(id:number|null){if(id!==null&&!this.surfaces.has(id))throw Error('Missing surface');this.targetSurface=id;this.targetContext.globalCompositeOperation=this.composite;}
  blendMode(mode:BlendMode){
@@ -338,7 +338,7 @@ export class CanvasGraphics implements GmGraphics{
   dst[i]=Math.round(r*sf+dst[i]*df);dst[i+1]=Math.round(g*sf+dst[i+1]*df);dst[i+2]=Math.round(b*sf+dst[i+2]*df);
   dst[i+3]=Math.round(255*(this.mode==='add-preserve-alpha'||this.mode==='normal-preserve-alpha'?sa*da:sa*sf+da*df));
  }
- private paint(draw:()=>void,bounds:()=>Bounds|null,key:string,args:unknown[]){
+ protected paint(draw:()=>void,bounds:()=>Bounds|null,key:string,args:unknown[]){
   if(this.raster||(this.targetSurface===null&&!this.useLinearAlpha&&(this.mode==='normal'||this.mode==='add'))){draw();return;}
   if(this.targetSurface!==null){
    const id=this.targetSurface;
@@ -724,7 +724,7 @@ export class CanvasGraphics implements GmGraphics{
   g.globalCompositeOperation='destination-in';g.drawImage(this.assets.pages[f.page],f.sx,f.sy,f.sw,f.sh,0,0,f.sw,f.sh);
   this.tints.set(key,c);return c;
  }
- private place(x:number,y:number,xscale:number,yscale:number,angle:number,alpha:number){
+ protected place(x:number,y:number,xscale:number,yscale:number,angle:number,alpha:number){
   const c=this.targetContext;c.save();c.globalAlpha=Math.max(0,Math.min(1,alpha));
   c.translate(x-this.vx,y-this.vy);if(angle)c.rotate(-angle*Math.PI/180);c.scale(xscale,yscale);
  }
@@ -799,6 +799,12 @@ export class CanvasGraphics implements GmGraphics{
   const key=`${f.page}:${f.sx},${f.sy}:${color}`;let fog=this.fogs.get(key);
   if(!fog){if(this.fogs.size>4000)this.fogs.clear();fog=document.createElement('canvas');fog.width=f.sw;fog.height=f.sh;const g=fog.getContext('2d')!;g.drawImage(this.assets.pages[f.page],f.sx,f.sy,f.sw,f.sh,0,0,f.sw,f.sh);g.globalCompositeOperation='source-in';g.fillStyle=css(color);g.fillRect(0,0,f.sw,f.sh);this.fogs.set(key,fog);}
   this.place(x,y,xscale,yscale,angle,alpha);this.targetContext.drawImage(fog,0,0,f.sw,f.sh,-s.originX+f.tx,-s.originY+f.ty,f.tw||f.sw,f.th||f.sh);this.targetContext.restore();
+ }
+ spritePartFog(name:string,frame:number,left:number,top:number,width:number,height:number,x:number,y:number,xscale:number,yscale:number,color:number,alpha:number){
+  const s=this.assets.sprite(name),f=s&&frameAt(s,frame);if(!s||!f||alpha<=0)return;
+  // Clip to the region, then draw the whole fogged frame where the region belongs.
+  const c=this.targetContext;c.save();c.beginPath();c.rect(x-this.vx,y-this.vy,width*xscale,height*yscale);c.clip();
+  this.spriteFog(name,frame,x+(s.originX-left)*xscale,y+(s.originY-top)*yscale,xscale,yscale,0,color,alpha);c.restore();
  }
  spriteTiled(name:string,x:number,y:number,xscale:number,yscale:number,blend:number,alpha:number,frame=0){
   const s=this.assets.sprite(name);if(!s||alpha<=0)return;const f=frameAt(s,frame);if(!f)return;

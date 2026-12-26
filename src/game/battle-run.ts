@@ -11,7 +11,7 @@ export class BattleRunTracker{
  private frames=0;private damage=0;private valid=true;private ended=false;private enraged=false;
  private readonly hp:number[];private readonly party:number[];private readonly equipment:RunEquipment[];
  private readonly bag:number[];private readonly used:number[]=[];
- constructor(private encounter:string,loadout:Loadout,globals:Record<string,any>,private id=crypto.randomUUID()){
+ constructor(private encounter:string,loadout:Loadout,globals:Record<string,any>,private id=crypto.randomUUID(),private options:{storyDepartures?:boolean}={}){
   this.party=globals.char.filter((id:number)=>id>0);
   this.equipment=this.readEquipment(globals);this.bag=[...loadout.items];
   // Intercept each write, rather than comparing frames: damage and healing can occur in the same frame.
@@ -34,7 +34,9 @@ export class BattleRunTracker{
   const party=g.char.filter((id:number)=>id>0),sameParty=JSON.stringify(party)===JSON.stringify(this.party);
   // A committed source victory may remove a companion before the controller presents its result.
   const endingDeparture=g.myfight===7&&JSON.stringify(party)===JSON.stringify(this.party.filter(c=>party.includes(c)));
-  if(g.hp!==this.hp||(!sameParty&&!endingDeparture)||JSON.stringify(this.readEquipment(g))!==JSON.stringify(this.equipment))this.valid=false;
+  // Some battles send a companion away in their story (Ralsei leaves Flowery's last phase): the rest must match.
+  const departed=!!this.options.storyDepartures&&party.every((c:number)=>this.party.includes(c));
+  if(g.hp!==this.hp||(!sameParty&&!endingDeparture&&!departed)||JSON.stringify(this.readEquipment(g))!==JSON.stringify(this.equipment))this.valid=false;
  }
  /** Called when scr_spell actually executes an item, never while browsing/selecting/canceling commands. */
  itemUsed(item:number){if(!this.ended){if(!Number.isInteger(item)||item<=0)this.valid=false;else this.used.push(item);}}

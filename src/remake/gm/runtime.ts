@@ -8,7 +8,7 @@ import {bbox,instancesMeet} from './collision';
 import type {SpriteBank,SpriteData} from './sprites';
 import type {DrawState,GmGraphics} from './graphics';
 
-export type GmEvent='create'|'destroy'|'cleanup'|'roomEnd'|'beginStep'|'step'|'endStep'|'draw'|'endDraw'|`alarm${number}`|`user${number}`|'animationEnd'|'pathEnd'|'outsideRoom'|'outsideView0';
+export type GmEvent='preCreate'|'create'|'destroy'|'cleanup'|'roomStart'|'roomEnd'|'preDraw'|'postDraw'|'drawGui'|'beginDraw'|'beginStep'|'step'|'endStep'|'draw'|'endDraw'|`alarm${number}`|`user${number}`|'animationEnd'|'pathEnd'|'outsideRoom'|'outsideView0';
 export type GmHandler=(self:GmInstance,rt:GmRuntime)=>void;
 export type GmCollision={target:GmObjectDef;run:(self:GmInstance,other:GmInstance,rt:GmRuntime)=>void};
 export interface GmObjectDef{
@@ -215,6 +215,8 @@ export class GmRuntime{
  private frameCount:(name:string)=>number|undefined;
  // Native cameras retain float coordinates, like instance positions; each __view_set rounds its write.
  view=(()=>{let x=0,y=0;return {get x(){return x;},set x(value:number){x=f32(value);},get y(){return y;},set y(value:number){y=f32(value);},width:640,height:480};})();
+ /** camera_set_view_target and its border: the view keeps this instance that far from its edges. */
+ viewTarget:number|null=null;viewBorder={x:32,y:32};
  /** The current room (GML room, room_width, room_height). */
  room={name:'',width:640,height:480};
  globals:Record<string,any>={};
@@ -242,6 +244,10 @@ export class GmRuntime{
  drawSpritePart(name:string,frame:number,left:number,top:number,width:number,height:number,x:number,y:number,xscale=1,yscale=1,blend=0xffffff,alpha=1){
   if(!this.gfx)return;if(!this.gfx.spritePart)throw Error('Graphics backend does not support sprite parts');
   this.gfx.spritePart(name,frame,left,top,width,height,x,y,xscale,yscale,blend,alpha);
+ }
+ /** draw_sprite_part_ext under a full d3d fog: the region's shape in one colour. */
+ drawSpritePartFog(name:string,frame:number,left:number,top:number,width:number,height:number,x:number,y:number,xscale:number,yscale:number,color:number,alpha:number){
+  if(!this.gfx)return;if(!this.gfx.spritePartFog)throw Error('Graphics backend does not support fogged sprite parts');this.gfx.spritePartFog(name,frame,left,top,width,height,x,y,xscale,yscale,color,alpha);
  }
  drawSpritePos(name:string,frame:number,x1:number,y1:number,x2:number,y2:number,x3:number,y3:number,x4:number,y4:number,alpha=1){
   if(!this.gfx)return;if(!this.gfx.spritePos)throw Error('Graphics backend does not support sprite quadrilaterals');
@@ -326,7 +332,7 @@ export class GmRuntime{
   exists:(id:number)=>boolean;
   /** surface_resize. */
   resize:(id:number,width:number,height:number)=>void};
- sourceAudio?:{pitch?:(handle:number|string,value:number)=>void;effect:(name:string,pitch?:number,volume?:number)=>number|undefined;volume:(handle:number|string,value:number,frames:number)=>void;free:(handle:number|string)=>void;music:(name:string)=>number|string;loop:(handle:number|string)=>void;pause:(handle:number|string)=>void;resume:(handle:number|string)=>void;position:(handle:number|string,seconds?:number)=>number|void;playing:(handle:number|string)=>boolean};
+ sourceAudio?:{pitch?:(handle:number|string,value:number)=>void;/** A sound resource's own volume. */level?:(name:string)=>number;effect:(name:string,pitch?:number,volume?:number)=>number|undefined;volume:(handle:number|string,value:number,frames:number)=>void;free:(handle:number|string)=>void;music:(name:string)=>number|string;loop:(handle:number|string)=>void;pause:(handle:number|string)=>void;resume:(handle:number|string)=>void;position:(handle:number|string,seconds?:number)=>number|void;playing:(handle:number|string)=>boolean};
  /** Set by room_goto; the host decides what the room change means (game over, battle end). */
  pendingRoom:string|null=null;
  constructor(readonly bank:SpriteBank,options:{seed?:number;rng?:readonly number[];firstId?:number}={}){
@@ -334,25 +340,44 @@ export class GmRuntime{
   this.random=options.rng?GmRandom.restore(options.rng):new GmRandom(options.seed??0);this.nextId=options.firstId??100000;
   this.frameCount=name=>this.bank.get(name)?.frames;
  }
- create(object:GmObjectDef,x:number,y:number,id=this.nextId++):GmInstance{
+ /** Instances by id, including those destroyed during the current event chain (their fields stay readable). */
+ private byIds=new Map<number,GmInstance>();
+ instanceById(id:number){return this.byIds.get(id);}
+ /** `before` runs ahead of the Create event (instance_create_depth's depth and variables). */
+ create(object:GmObjectDef,x:number,y:number,id=this.nextId++,before?:(inst:GmInstance)=>void):GmInstance{
   object=this.object(object);
-  const inst=new GmInstance(id,object,x,y);inst.frameCount=this.frameCount;this.instances.push(inst);
-  this.run(inst,'create');return inst;
+  const inst=new GmInstance(id,object,x,y);inst.frameCount=this.frameCount;this.instances.push(inst);if(!this.byIds.has(id))this.byIds.set(id,inst);
+  this.run(inst,'preCreate');before?.(inst);this.run(inst,'create');return inst;
  }
  /** Recreate an instance from a reference snapshot without running its Create event (ids keep creation order). */
  restore(object:GmObjectDef,id:number,x:number,y:number,vars:Record<string,unknown>={}):GmInstance{
   object=this.object(object);
   const inst=new GmInstance(id,object,x,y);inst.frameCount=this.frameCount;
   for(const [k,v] of Object.entries(vars))inst[GML_RENAMED[k]??k]=v;
-  this.instances.push(inst);this.instances.sort((a,b)=>a.id-b.id);return inst;
+  this.instances.push(inst);this.byIds.set(id,inst);this.instances.sort((a,b)=>a.id-b.id);return inst;
  }
  destroy(inst:GmInstance){if(this.destroyedInstances.has(inst))return;this.destroyedInstances.add(inst);this.run(inst,'destroy');this.run(inst,'cleanup');inst.live=false;}
  /** Battle hosts own room transitions. Room End precedes cleanup; exiting a room does not run Destroy. */
  endRoom(){
   this.dispatch('roomEnd',true);
   for(const inst of [...this.instances])if(inst.live&&!this.destroyedInstances.has(inst)){this.destroyedInstances.add(inst);this.run(inst,'cleanup');inst.live=false;}
-  this.instances=[];
+  this.instances=[];this.byIds.clear();
  }
+ /** room_goto between rooms of one battle: Room End, then everything that does not persist is cleaned up (without
+  * Destroy), then the next room's instances are added together and get their Create events in order. */
+ changeRoom(room:{name:string;width:number;height:number},persists:(inst:GmInstance)=>boolean,placed:readonly {object:GmObjectDef;x:number;y:number;place:(inst:GmInstance)=>void}[],before?:()=>void){
+  this.dispatch('roomEnd',true);
+  for(const inst of [...this.instances])if(inst.live&&!this.destroyedInstances.has(inst)&&!persists(inst)){this.destroyedInstances.add(inst);this.run(inst,'cleanup');inst.live=false;}
+  this.sweep();Object.assign(this.room,room);this.view.x=0;this.view.y=0;this.viewTarget=null;before?.();
+  const added=placed.map(p=>{
+   const inst=new GmInstance(this.nextId++,this.object(p.object),p.x,p.y);inst.frameCount=this.frameCount;this.instances.push(inst);this.byIds.set(inst.id,inst);
+   this.run(inst,'preCreate');p.place(inst);return inst;
+  });
+  for(const inst of added)if(inst.live)this.run(inst,'create');
+  this.dispatch('roomStart',true);
+ }
+ /** Drops destroyed instances from the room. */
+ private sweep(){this.instances=this.instances.filter(i=>{if(!this.destroyedInstances.has(i))return true;this.byIds.delete(i.id);return false;});}
  /** Every active instance of the object or its children, in creation order. */
  all(object:GmObjectDef){object=this.object(object);return this.instances.filter(i=>i.live&&isA(i.object,object));}
  /** GML object `with` snapshots: the runner visits one/two forwards, three or more backwards (VM PushEnv).
@@ -362,7 +387,7 @@ export class GmRuntime{
  first(object:GmObjectDef){object=this.object(object);return this.instances.find(i=>i.live&&isA(i.object,object));}
  count(object:GmObjectDef){return this.all(object).length;}
  /** An instance by id (GML instance ids stored in variables), if it is still active. */
- byId(id:number){return this.instances.find(i=>i.id===id&&i.live);}
+ byId(id:number){const i=this.byIds.get(id);return i?.live?i:undefined;}
  /** sprite_width / sprite_height: the sprite's size times the instance's scale. */
  spriteWidth(i:GmInstance){const s=i.sprite?this.bank.get(i.sprite):undefined;return s?s.width*i.imageXscale:0;}
  spriteHeight(i:GmInstance){const s=i.sprite?this.bank.get(i.sprite):undefined;return s?s.height*i.imageYscale:0;}
@@ -438,6 +463,14 @@ export class GmRuntime{
    }
   }
  }
+ private followView(){
+  const t=this.viewTarget===null?undefined:this.byId(this.viewTarget);if(!t)return;
+  const v=this.view,axis=(at:number,view:number,size:number,border:number,room:number)=>{
+   const moved=2*border>=size?at-size/2:at-border<view?at-border:at+border>view+size?at+border-size:view;
+   return Math.max(0,Math.min(moved,room-size));
+  };
+  v.x=axis(t.x,v.x,v.width,this.viewBorder.x,this.room.width);v.y=axis(t.y,v.y,v.height,this.viewBorder.y,this.room.height);
+ }
  /** One game frame of logic, in runner.c Runner_step order. */
  step(){
   this.dropConsumed();
@@ -455,7 +488,8 @@ export class GmRuntime{
   this.outsideEvents();
   this.collide();
   this.dispatch('endStep',true);
-  this.instances=this.instances.filter(i=>!this.destroyedInstances.has(i));
+  this.followView();
+  this.sweep();
   // Presses and releases stay visible to this frame's Draw (the writer reads button1_p there), then go.
   this.consumed={pressed:new Set(this.input.pressed),released:new Set(this.input.released)};
  }
@@ -467,7 +501,9 @@ export class GmRuntime{
   * an instance that moves to (or is created in) a layer not yet drawn this frame is drawn there, even if it was
   * already drawn in another layer; one leaving the layer being drawn shifts the rest. */
  draw(){
-  for(const event of ['draw','endDraw'] as const){
+  this.dispatch('preDraw',false);
+  for(const event of ['beginDraw','draw','endDraw','drawGui'] as const){
+  if((event==='beginDraw'||event==='drawGui')&&!this.instances.some(i=>i.live&&resolveEvent(i.object,event)))continue;
   let last=Infinity;
   for(;;){
    let depth=-Infinity;
@@ -494,7 +530,8 @@ export class GmRuntime{
    last=depth;
   }
   }
-  this.instances=this.instances.filter(i=>!this.destroyedInstances.has(i));
+  this.dispatch('postDraw',false);
+  this.sweep();
   this.dropConsumed();
  }
 }

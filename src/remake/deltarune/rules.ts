@@ -161,6 +161,12 @@ export interface BattleHooks{
   * which then ignores element resistance, or undefined. */
  reducesHit?(enemy:GmInstance,rt:GmRuntime,slot:number,damage:number):number|undefined;
  /** The damage a standing hero takes from this hit, changed by the enemy (the Knight's softer Flurry), or undefined. */
+ /** Pacify on this tired enemy does something of its own; true ends the spell there. */
+ onPacified?(enemy:GmInstance,rt:GmRuntime):boolean;
+ /** scr_endturn leaves the bag as it was. */
+ keepsUsedItems?:true;
+ /** scr_attackphase starts nothing: the enemy's own ending is under way. */
+ endsWithoutAttackPhase?(enemy:GmInstance,rt:GmRuntime):boolean;
  softensHit?(enemy:GmInstance,rt:GmRuntime,damage:number):number|undefined;
  /** A hero knocked out in this slot drops to -999 HP (damage text type 12) instead of minus half their max HP. */
  knocksOutHard?(enemy:GmInstance,rt:GmRuntime,slot:number):boolean;
@@ -172,6 +178,8 @@ export interface BattleHooks{
  scoringOutcome?(enemy:GmInstance,rt:GmRuntime):'victory'|'defeat'|undefined;
  /** No game over when the whole party is down (the battle ends its own way). */
  preventsGameOver?(enemy:GmInstance,rt:GmRuntime):boolean;
+ /** scr_gameover runs before transitioning to room_gameover (e.g. loss counters in tempflag[37] or flag[853]). */
+ onGameOver?(enemy:GmInstance,rt:GmRuntime):void;
  /** Chapter 3's FIGHT: the enemy blocks the hits now (no slash; onFightBlocked instead). */
  blocksFight?(enemy:GmInstance,rt:GmRuntime):boolean;
  /** A blocked FIGHT hit that did damage. */

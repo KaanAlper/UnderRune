@@ -93,6 +93,25 @@ function reward(_s:GmInstance,rt:GmRuntime){
  g.monstergold[3]=Math.floor(g.monstergold[3]*(1+count(8)*0.05)*(1+count(21)*0.3));
  if(g.flag[37]===1)g.monstergold[3]=0;
 }
+/** scr_levelup from Chapter 3: up to the chapter's own maximum HP. Returns whether anything grew. */
+export function levelUpTo(rt:GmRuntime,[kris,susie,ralsei]:readonly [number,number,number],encounters:number,bonuses:number){
+ const g=rt.globals,most=[0,kris,susie,ralsei];let gained=false;
+ g.flag[encounters]=(g.flag[encounters]??0)+1;const n=g.flag[encounters];
+ if([1,2,3].some(c=>g.maxhp[c]<most[c])){gained=true;for(const c of [1,2,3])if(g.maxhp[c]<most[c]){g.maxhp[c]+=2;g.hp[c]+=2;}if(n%2===0)g.maxhp[2]+=1;}
+ if(n%10===0&&(g.flag[bonuses]??0)<2){gained=true;g.at[1]+=1;g.at[2]+=1;g.mag[2]+=1;g.at[3]+=1;g.mag[3]+=1;g.flag[bonuses]=(g.flag[bonuses]??0)+1;}
+ for(const c of [1,2,3]){g.maxhp[c]=clamp(g.maxhp[c],10,most[c]);g.hp[c]=Math.min(g.hp[c],g.maxhp[c]);}
+ return gained;
+}
+/** From Chapter 3 the line about growing stronger replaces the ordinary one only when someone did. */
+export function victoryTextFrom3(rt:GmRuntime){
+ const g=rt.globals,T=(n:string)=>sourceText('obj_battlecontroller_slash_Step_0_gml_'+n);g.battletyper=4;
+ return g.flag[37]===1?T('43_0'):subst(T('42_0'),g.monsterexp[3],g.monstergold[3]);
+}
+/** The victory line and its sound when the party grew. */
+export function grownVictory(rt:GmRuntime,gained:boolean){
+ const g=rt.globals;if(!gained)return;
+ g.battlemsg[0]=subst(sourceText('obj_battlecontroller_slash_Step_0_gml_46_0'),g.monstergold[3]);snd(rt,'snd_dtrans_lw',2,0.7);
+}
 /** scr_levelup (Chapter 2): every beaten-for-good enemy adds HP to the party, and every tenth adds attack and magic;
  * Noelle grows faster. */
 function levelUp(rt:GmRuntime){
@@ -142,6 +161,6 @@ export const controllerScripts3:ControllerScripts={
  spellInfoExtra:spellInfoExtra(spellRows3),
  afterCreate:afterCreate3,
  tensionGoldMultiplier:3,
- victoryText:rt=>{rt.globals.battletyper=4;return controllerScripts2.victoryText(rt);},
- victoryLevelUp:rt=>{if(rt.globals.flag[63]===1)throw Error("Chapter 3's victory level-up is not ported");},
+ victoryText:victoryTextFrom3,
+ victoryLevelUp:rt=>{if(rt.globals.flag[63]===1)grownVictory(rt,levelUpTo(rt,[200,240,180],1248,1249));},
 };

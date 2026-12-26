@@ -12,24 +12,25 @@ export interface SourceEncounter{
 }
 const playable:readonly SourceEncounter[]=[
  {id:'ch2-61',chapter:2,name:'Spamton NEO',party:[1,2,3],hp:4809,attack:13,defense:0,music:'spamton_neo_mix_ex_wip',practice:true},
- {id:'ch2-57',chapter:2,name:'Tasque Manager',party:[1,2,3],hp:1367,attack:10,defense:0,music:'battle',practice:true},
+ {id:'ch2-57',chapter:2,name:'Tasque Manager',party:[1,2,3],hp:1367,attack:10,defense:0,music:'mansion',practice:true},
  {id:'ch2-81',chapter:2,name:'Werewerewire',party:[1,2,3],hp:1753,attack:11,defense:0,music:'battle',practice:true},
- {id:'ch2-83',chapter:2,name:'Mauswheel',party:[1,2,3],hp:1753,attack:10,defense:0,music:'battle',practice:true},
+ {id:'ch2-83',chapter:2,name:'Mauswheel',party:[1,2,3],hp:1753,attack:10,defense:0,music:'mansion',practice:true},
  // Spamton, before NEO, in Cyber City's alley: Kris alone.
  {id:'ch2-60',chapter:2,name:'Spamton',party:[1],hp:600,attack:8,defense:0,music:'spamton_battle',practice:true},
  // The Dojo's Tasque Manager rematch: her quiz decides it (three strikes or the last phase end the battle).
- {id:'ch2-89',chapter:2,name:'Tasque Manager',party:[1,2,3],hp:1367,attack:10,defense:0,music:'battle',practice:true},
+ {id:'ch2-89',chapter:2,name:'Tasque Manager',party:[1,2,3],hp:1367,attack:10,defense:0,music:'battle',practice:true,storyFlags:{35:1,37:1,38:1,61:1}},
  // Rouxls's river battle, with the laser head and stomping feet of the default Thrash Machine.
  {id:'ch2-63',chapter:2,name:'Rouxls',party:[1,3],hp:600,attack:9,defense:0,music:'rouxls_battle',practice:true},
  // Queen, in her mansion's top floor.
  {id:'ch2-59',chapter:2,name:'Queen',party:[1,2,3],hp:1510,attack:10,defense:0,music:'queen_boss',practice:true},
  // Berdly on the rollercoaster in Cyber Field.
- {id:'ch2-58',chapter:2,name:'Berdly',party:[1,2,3],hp:1985,attack:10,defense:0,music:'berdly_battle_heartbeat_true',practice:true},
+ {id:'ch2-58',chapter:2,name:'Berdly',party:[1,2,3],hp:1985,attack:10,defense:0,music:'berdly_chase',practice:true},
  // Berdly in Cyber City's alley, with Kris and Noelle.
- {id:'ch2-82',chapter:2,name:'Berdly',party:[1,4],hp:900,attack:9,defense:0,music:'berdly_battle_heartbeat_true',practice:true},
+ {id:'ch2-82',chapter:2,name:'Berdly',party:[1,4],hp:900,attack:9,defense:0,music:'berdly_chase',practice:true},
  // Native full-battle and browser acceptance completed for the Dojo, band and boxing finale.
- {id:'ch2-71',chapter:2,name:'Clover',party:[1,2,3],hp:1500,attack:11,defense:0,music:'battle',practice:true},
- {id:'ch2-62',chapter:2,name:"Sweet & K_K & Cap'n",party:[1,2,3],hp:120,attack:8,defense:0,music:'cyber_battle',practice:true},
+ {id:'ch2-71',chapter:2,name:'Clover',party:[1,2,3],hp:1500,attack:11,defense:0,music:'battle',practice:true,storyFlags:{35:1,37:1,38:1,61:1}},
+ // The band plays its own backing parts; no battle track runs under them.
+ {id:'ch2-62',chapter:2,name:"Sweet & K_K & Cap'n",party:[1,2,3],hp:120,attack:8,defense:0,music:'',practice:true},
  {id:'ch2-84',chapter:2,name:'GIGA Queen',party:[1],hp:4500,attack:7.5,defense:0,music:'boxing_boss',practice:true},
  {id:'ch1-2',chapter:1,name:'Lancer',party:[1,2],auto:[2],hp:540,attack:5,defense:1,music:'lancerfight',practice:true},
  {id:'ch1-8',chapter:1,name:'Clover',party:[1,3],hp:270,attack:6,defense:1,music:'battle',practice:true},
@@ -47,6 +48,9 @@ const playable:readonly SourceEncounter[]=[
  // First weather duo fight; original introduction, choices and the 99-TV ending are accepted.
  {id:'ch3-113',chapter:3,name:'Lanino & Elnina',party:[1,2,3],hp:8880,attack:12,defense:0,music:'battle',practice:true},
  {id:'ch4-160',chapter:4,name:'Hammer of Justice',party:[2],hp:1350,attack:14,defense:0,music:'ch4_extra_boss',practice:true},
+ // Chapter 5's own compiled battle code (source-battle.ts).
+ {id:'ch5-224',chapter:5,name:'Pink',party:[1,2,3],hp:7000,attack:16,defense:0,music:'pink',practice:true},
+ {id:'ch5-225',chapter:5,name:'Flowery',party:[1,2,3],hp:7000,attack:16,defense:0,music:'Flowerman_Arrangement',practice:true},
 ];
 /** Route variants share their parent's card; readiness does not add a duplicate menu encounter. */
 const variants:readonly SourceEncounter[]=[

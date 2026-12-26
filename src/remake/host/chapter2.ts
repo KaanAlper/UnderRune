@@ -71,7 +71,8 @@ export function createChapter2Registry(rt:GmRuntime,options:Chapter2RegistryOpti
     case 'snd_play':case 'snd_play_x':case 'snd_play_pitch':{
      const resource=streamNames.get(args[0])??args[0];
      if(typeof resource!=='string')throw Error(`Unknown sound resource ${resource}`);
-     const pitch=name==='snd_play_x'?args[2]??1:args[1]??1,volume=name==='snd_play_x'?args[1]:undefined;
+     // From Chapter 3, snd_play takes (sound, volume, pitch), as snd_play_x always has.
+     const extended=name==='snd_play_x'||name==='snd_play'&&r.globals.chapter>=3,pitch=extended?args[2]??1:args[1]??1,volume=extended?args[1]:undefined;
      if(r.sourceAudio)return r.sourceAudio.effect(resource,pitch,volume)??resource;
      r.sound?.(resource,pitch);return resource;
     }

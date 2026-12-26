@@ -1090,3 +1090,70 @@ New scripts go in `tools/oracle-scripts.mjs`.
   non-square boxes had thick side borders. Re-exported both with `tools/utmt/export-sprites.csx` (LL_EXPORT_DIR per chapter, read-only on
   data.win) and rebuilt their remake bundles. Chapters 1 and 5 exports still lack it; redo them the same way before porting bosses that use
   non-square boxes. `tests/box-nine-slice-bundles.test.ts` guards the generated bundles when present.
+
+### 19p. Pink, Flowery and compiled chapter code (2026-12-26)
+
+- Encounters 224 and 225 do not use hand ports. `tools/compile-chapter.mjs 5` parses the extracted GML (`tools/gml-compiler/parser.mjs`),
+  follows what the entry points in `tools/gml-compiler/chapter5.json` create and call, and writes plain JavaScript to
+  `public/generated/remake/ch5/battle.js` (git-ignored). There is no interpreter at run time. `src/remake/source/` is its library:
+  `language.ts` (GML semantics), `engine.ts`, `drawing.ts`, `sound.ts` (engine functions), `chapter.ts` (installation).
+- `src/remake/host/source-battle.ts` runs the game's own `scr_gamestart`, equipment scripts, `scr_encountersetup` and controller, and
+  `EngineBattle` hosts it. To add another encounter of a compiled chapter: a `SETUPS` row, an `encounters.ts` row, and its objects in the JSON.
+  The Chapter 5 closure already contains Netskie, Terakota, Aqua, Orange, Green, Blue, Yellow and Seth; none of them has been played yet.
+  Chapters 3 and 4 parse with the same tool but have no JSON configuration.
+- The compiler fails on engine functions, object events or scripts without a counterpart. Assets the code names by number or in text are
+  collected by the names they are assigned to; `tests/source-battles.test.ts` fails if a drawn sprite is missing from the bundle.
+- `source-graphics.ts` adds the colour shaders, fogged regions and hole-cutting blend states; `tower-stage.ts` draws Flowery's tower in WebGL.
+- Flowery goes on where the game does: `rooms` in `chapter5.json` compiles whole rooms, `chapter.enterRoom` performs the room change
+  (persistent instances stay, Room End / Clean Up, Pre-Create, Create in placement order), and the battle continues up the tower
+  (`room_dw_fcastle_flowerclimb`) and in the last dash (`room_dw_fcastle_flowerydash`). It is won at `room_dw_post_flowery_battle`; both
+  answers to the final prompt lead there, as in the game. Walk-ins and the overworld return are not included.
+- `tools/utmt/export-scene-data.csx` writes the dash room's tile maps, tile sets and the animation curves (`scene-data.json`);
+  `source/layers.ts` gives rooms their layers; `host/shader-stage.ts` runs the screen-dependent shaders in WebGL. Run
+  `node tools/prepare-linux.mjs --extract-only` again if `extracted/` predates these exports (room layout, object persistence, scene data).
+- `bbox_right`/`bbox_bottom` read one less than the runtime's exclusive edges (collision compatibility mode). `source/language.ts` does this.
+- Practice (`host/source-practice.ts`): the enemy is taken to the story point and picks the attack with its own turn event; the climb and
+  the dash are practice entries too.
+- There is no native recording for either battle, so nothing was compared frame by frame with the running game: verification is strict-mode
+  play to victory over several seeds, random commands, defeat and retry, every practice entry, and inspected frames.
+- Audio handles from the host start at 1 and collided with GameMaker sound numbers, so `snd_stop(handle)` stopped another sound and dash loops
+  stacked. The game now sees them moved up by 1e6. Sound is attached before the first Create event in every engine battle.
+- Restart the dev server after rebuilding a bundle with new sounds (Vite serves index.html for them: "Unable to decode audio data").
+
+### 19q. Audit of the released bosses (2026-12-26)
+
+- Fixed: missing `scr_anyface` lines (Berdly and Queen ACTs threw), Chapter 4's RottenTea softlock, music of encounters 57, 58, 62, 82 and 83,
+  the Dojo backdrop, assets named in parts (`snd_boxing_round1-3`, `snd_queen_hoot_1-2`, `snd_tv_voice_short_2-9`, `spr_rotating_sprite2`,
+  `spr_berdly_coaster_feather`, `spr_face_sB-sD`), Jevil's final rumble, the recruit counter's font, music pitch, and music restarting after a
+  pause or mute while the game held it.
+- Second pass: two auditors compiled Chapters 1-4's own GML with the Chapter 5 tool and ran it beside the ports with the same seed and keys
+  (`.tools/audit-2026-12-26/orc.ts`, local only; findings F1-F23 in `SONUC.md`, E1-E4 in `eq/SONUC-EQ.md`). Fixed: crashes on Pacify against
+  the coaster Berdly, on a frozen Werewire and on violent victories in Chapters 3 and 4, on Kris down in the weird Berdly battle; Elnina's mascots hitting the
+  whole party; the Hammer's bag and its minimum damage; held C hurrying text; the weird Berdly ending; ACTs lost on a retry against the King;
+  Clover's spare; texts, spell costs and sound levels. Regression tests: `tests/boss-audit-fixes.test.ts`.
+- Follow-up fixes from the second pass and live browser testing:
+  - F3 (King, bullet type 34): verified against the official GameMaker manual — on non-HTML5 runners, dot-assignment through an object id
+    (`arg0.damage = ...` with `255`) writes to every active instance of `obj_skychain`. Updated `king/sky.ts` and `tests/remake-king.test.ts`.
+  - E7 (NEO rage softening): added `BattleHooks.onGameOver`; `spamtonNeo` (inherited by `weird.ts`) increments `tempflag[37]` on defeat, and
+    `session()` carries it across retries so rage attack scaling softens after 2/4/6/10 losses.
+  - E8 (Hammer rematch): `hammerHooks.onGameOver` increments `flag[853]` on defeat and `ch4-160`'s `sessionFlags` carries it across retries
+    so rematches skip turn 0's opening while keeping the intentional Game Over / Retry screen.
+  - E9 & E10 (Dojo `ch2-71` and `ch2-89`): set `storyFlags: {35: 1, 37: 1, 38: 1, 61: 1}` matching `obj_fusionmenu_Step_0`; `gameOver`
+    handles Chapter 2+ `flag[35] === 1` by ending the turn with `flag[36] = 1` and `flag[39] = 1` instead of entering `room_gameover`;
+    `EngineBattle` treats `flag[36] === 1` as `'defeat'` with no leaderboard score (fixing both three quiz strikes in `ch2-89` and zero-HP
+    defeats in `ch2-71`/`ch2-89`).
+  - E11 (`flag[1045]` session scope): moved persisted flags from global `SESSION` to per-encounter `sessionFlags` on `ch3-115` and `ch4-160`
+    so `ch3-113` (Lanino & Elnina) resets UltraHeal growth on normal `scr_tempload` retries.
+  - Compiled-battle audio silence: `AudioManager.stop()` and an empty `playMenu([])` now clear `paused`, fixing silent music and SFX in
+    Chapter 5 battles (`ch5-224` Pink, `ch5-225` Flowery) after window blur, pause/leave, or practice/defeat transitions.
+  - Default equipment of Chapters 2-4: kept as-is (no starting armor, base weapons) at the owner's explicit request (2026-12-26).
+  - Parity suites without local recordings: `remake-chapter2-bosses-parity`, `remake-clover-dojo-parity` and `remake-roaring-knight-parity`
+    now skip cleanly when `.tools/oracle/` is absent instead of failing with "No test suite found".
+  - Pages build (`tools/build-pages.mjs`): carries UNDERTALE theater sprites, `ut-font.png`, `menuMusic` and `mus_gameover.ogg` from
+    `origin/gh-pages` when UNDERTALE is not extracted on the build machine.
+- Verification: `tsc --noEmit`, `npm run test:tools` (55/55), `npm run build`, `vite build --mode pages` + `node tools/build-pages.mjs`
+  (`index-CLKRZaDX.js`, 11 carried UNDERTALE assets, 18 retained previous chunks), full `vitest run` (150 passed / 17 skipped files; 3438
+  passed / 105 skipped tests, 0 failed), 24 Playwright browser tests (battle-end, Chapter 2 bosses including Dojo `ch2-89` defeat, Clover Dojo,
+  Hammer engine, practice flows, Pink and Flowery) and a Chromium smoke check on `dist-pages/play/` all passed.
+- Left alone: F21 (`snd_bomb` at 0.7 instead of 0.49 in NEO). The comparison runs on this project's runtime, so a fault of the runtime itself
+  would not show. Drawing was not compared. Frame-by-frame native recordings remain Windows-only.

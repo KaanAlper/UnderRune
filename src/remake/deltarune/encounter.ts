@@ -43,7 +43,10 @@ export function partyGlobals(rt:GmRuntime,p:PartySetup){
  if(p.char.includes(4)){g.spell[4]=new Array(13).fill(0);g.spell[4][0]=2;g.spell[4][1]=8;g.spell[4][2]=9;}
  g.charname=[' ',...forChapter(rt,CHAR_NAMES,'party names').map(key=>lang(key))];
  g.charauto=new Array(p.char.includes(4)?5:4).fill(0);for(const c of p.auto??[])g.charauto[c]=1;
+ // From Chapter 2, holding C hurries text (flag 10, set by scr_gamestart_chapter_override).
+ const fast=g.chapter>=2;
  if(!g.flag){g.flag=new Array(9999).fill(0);g.flag[15]=1;g.flag[16]=0.85;g.flag[17]=0.6;}
+ if(fast)g.flag[10]=1;
  g.tempflag??=new Array(100).fill(0);
  g.maxtension=250;g.inv=-1;g.invc=1;g.time=0;g.lang='en';g.charselect=-1;g.chemg_god_mode=false;g.gold??=0;g.xp??=0;
  g.msg=new Array(100).fill(' ');g.battlemsg=new Array(100).fill(' ');g.turntimer=0;

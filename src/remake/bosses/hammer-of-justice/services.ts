@@ -41,7 +41,7 @@ export function hammerServices(rt:GmRuntime,object:(name:string)=>GmObjectDef,fa
    case 'scr_battle_sprite_set':case 'scr_battle_sprite_reset':{
     s._charactor=a[0];s._charinstance=object('obj_herokris');const who=({kris:1,susie:2,ralsei:3,noelle:4} as Record<string,number>)[a[0]];
     if(who){s._charnum=who;s._charinstance=object('obj_hero'+a[0]);}
-    for(const h of targets(s._charinstance)){if(name==='scr_battle_sprite_reset'){h.state=0;h.hurt=0;h.attacktimer=0;}else{Object.assign(h,{state:8,hurt:0,attacktimer:0,sprite:a[1],imageSpeed:a[2],imageIndex:0});if(!a[3])h.maxframes=rt.bank.get(h.sprite!)!.frames;g.faceaction[h.myself]=0;}}
+    for(const h of targets(s._charinstance)){if(name==='scr_battle_sprite_reset'){h.state=0;h.hurt=0;h.attacktimer=0;h.attacked=0;g.faceaction[h.myself]=0;}else{Object.assign(h,{state:8,hurt:0,attacktimer:0,sprite:a[1],imageSpeed:a[2],imageIndex:0});if(!a[3])h.maxframes=rt.bank.get(h.sprite!)!.frames;g.faceaction[h.myself]=0;}}
     return;
    }
    case 'scr_get_box':return getBox(rt,a[0]);case 'gt_maxx':return gtMaxx(rt);case 'gt_minx':return gtMinx(rt);case 'gt_maxy':return gtMaxy(rt);case 'gt_miny':return gtMiny(rt);

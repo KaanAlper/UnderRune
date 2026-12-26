@@ -620,6 +620,8 @@ export const neoStrategy:EnemyStrategy={
   },
   // At full mercy the end of his turn starts his ending (obj_battlecontroller Alarm 2).
   onTurnEnd:(n,rt)=>{if(rt.globals.mercymod[n.myself]<=99)return false;n.endcon=1;return true;},
+  // scr_gameover: count losses in tempflag[37], which softens rage attack scaling on retries.
+  onGameOver:(_n,rt)=>{rt.globals.tempflag[37]=(rt.globals.tempflag[37]??0)+1;},
  },
  events:{
   endStep,draw:neoBodyDraw,destroy:cleanUp,

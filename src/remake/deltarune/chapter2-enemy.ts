@@ -39,7 +39,7 @@ export function monsterAdd(s:GmInstance,rt:GmRuntime,type:number,object:GmObject
  }
  return s.__returnid;
 }
-export function initializeChapter2SmallFaces(rt:GmRuntime){for(const key of ['smalarm','smyy','smxx','smdir','smspeed','smtype','smimage','smimagespeed','smsprite','smcolor','smstring','sminstance'])rt.globals[key]=Array(20).fill(0);}
+export function initializeChapter2SmallFaces(rt:GmRuntime){for(const key of ['smalarm','smyy','smxx','smdir','smspeed','smtype','smimage','smimagespeed','smsprite','smcolor','smstring','sminstance'])rt.globals[key]=Array(20).fill(key==='sminstance'?-4:0);}
 export function smallFace(_s:GmInstance,rt:GmRuntime,index:number,actor:string|number,emotion:number,x:string|number,y:string|number,text:string){
  const g=rt.globals;g.smalarm[index]=5;g.smyy[index]=70;g.smxx[index]=170;g.smdir[index]=180;g.smspeed[index]=10;g.smtype[index]=3;g.smimage[index]=g.fe;g.smimagespeed[index]=0;g.smsprite[index]='spr_face_s6';g.smcolor[index]=0xffffff;g.smstring[index]=sourceText('scr_smallface_reset_slash_scr_smallface_reset_gml_12_0');
  const sprites:Record<string,string>={susie:'spr_face_susie_alt',ralsei:'spr_face_r_nohat',lancer:'spr_face_l0',noelle:'spr_face_n_matome',noelle_cropped:'spr_face_n_matome_cropped',queen:'spr_face_queen',rouxls:'spr_face_rurus',berdly:'spr_face_berdly_dark',rudy:'spr_face_rudy',none:'spr_empty',empty:'spr_empty'};
@@ -71,7 +71,7 @@ export function spareEnemy(s:GmInstance,rt:GmRuntime){
 export const recruitAnim:GmObjectDef={name:'obj_recruitanim',index:870,sprite:'spr_battlemsg',events:{
  create:s=>{s.sprite='spr_battlemsg';Object.assign(s,{imageIndex:6,lerptimer:0,imageXscale:4,imageYscale:0,depth:-5,timer:0,imageSpeed:0,firstnumber:1,secondnumber:1});},
  step:(s,rt)=>{s.timer++;const interpolate=(toX:number,toY:number,t:number)=>{s.imageXscale+=(toX-s.imageXscale)*t;s.imageYscale+=(toY-s.imageYscale)*t;};if(s.timer<=5){s.lerptimer++;interpolate(1,1,s.lerptimer/5);}if(s.timer===5)s.lerptimer=0;if(s.timer>=5&&s.timer<=8){s.lerptimer++;interpolate(0.5,2,s.lerptimer/3);}if(s.timer===8)s.lerptimer=0;if(s.timer>=8&&s.timer<=10){s.lerptimer++;if(s.lerptimer>=2)s.lerptimer=2;interpolate(1,1,s.lerptimer/2);}s.x=s.xstart+rt.spriteWidth(s)/2;if(s.timer>=35){s.vspeed-=1;s.imageYscale+=0.1;s.imageAlpha-=0.1;if(le(s.imageAlpha,0))rt.destroy(s);}},
- draw:(s,rt)=>{rt.drawSelf(s);if(s.secondnumber>1){rt.drawState.color=0xffffff;rt.drawState.font=rt.globals.damagefontgold;rt.drawState.alpha=s.imageAlpha;rt.drawText(s.x-70,s.y+35,String(s.firstnumber));rt.drawText(s.x-30,s.y+35,String(s.secondnumber));rt.drawSprite('spr_numbersfontbig_gold',13,s.x-50,s.y+35);rt.drawState.alpha=1;}},
+ draw:(s,rt)=>{rt.drawSelf(s);if(s.secondnumber>1){rt.drawState.color=0xffffff;rt.drawState.font='damagefontgold';rt.drawState.alpha=s.imageAlpha;rt.drawText(s.x-70,s.y+35,String(s.firstnumber));rt.drawText(s.x-30,s.y+35,String(s.secondnumber));rt.drawSprite('spr_numbersfontbig_gold',13,s.x-50,s.y+35);rt.drawState.alpha=1;}},
 }};
 export function recruitEnemy(s:GmInstance,rt:GmRuntime){
  const g=rt.globals,flag=g.monstertype[s.myself]+600;if(s.recruitable===1&&g.flag[61]===0&&g.flag[flag]>=0&&g.flag[flag]<1&&s.recruitcount>0){g.flag[flag]+=1/s.recruitcount;if(g.flag[flag]>1)g.flag[flag]=1;rt.sound?.('snd_sparkle_gem');const a=rt.create(recruitAnim,g.monsterx[s.myself],g.monstery[s.myself]-40);s._recruitanim=a.id;a.firstnumber=round(g.flag[flag]/(1/s.recruitcount));a.secondnumber=s.recruitcount;}

@@ -332,8 +332,12 @@ export const battleBack:GmObjectDef={name:'obj_battleback',index:307,depth:10000
   s.xx=rt.view.x;s.yy=rt.view.y;s.siner+=0.5;s.siner2+=1;
   const d=rt.drawState;d.alpha=s.imageAlpha;d.color=C.black;rt.drawRect(-10,-10,rt.room.width+10,rt.room.height+10);d.alpha=1;
   if(s.destroy===0&&le(s.imageAlpha,1))s.imageAlpha=s.imageAlpha+0.1;
-  rt.drawSpriteTiled('bg_battleback1',round(-100+s.siner),round(-100+s.siner),1,1,s.imageBlend,s.imageAlpha/2);
-  rt.drawSpriteTiled('bg_battleback1',round(-200-s.siner2),round(-210-s.siner2),1,1,s.imageBlend,s.imageAlpha);
+  // bgtype 1: the Dojo's own backdrop, breathing slightly.
+  if(rt.room.name==='room_dw_castle_dojo')rt.drawSprite('spr_dojo_battlebg',0,s.xx+rt.view.width/2,s.yy+340,2+Math.sin(s.siner/2)*0.008,2+Math.cos(s.siner/2)*0.008,0,s.imageBlend,s.imageAlpha);
+  else{
+   rt.drawSpriteTiled('bg_battleback1',round(-100+s.siner),round(-100+s.siner),1,1,s.imageBlend,s.imageAlpha/2);
+   rt.drawSpriteTiled('bg_battleback1',round(-200-s.siner2),round(-210-s.siner2),1,1,s.imageBlend,s.imageAlpha);
+  }
   if(ge(s.siner,100))s.siner-=100;
   if(ge(s.siner2,100))s.siner2-=100;
   if(s.destroy===1){s.imageAlpha=s.imageAlpha-0.1;if(le(s.imageAlpha,0))rt.destroy(s);}
@@ -790,4 +794,13 @@ export function damageProportional(s:GmInstance,rt:GmRuntime){
 }
 /** snd_free_all: every sound stops, and the music stream object (obj_astream) goes with it. */
 export function sndFreeAll(rt:GmRuntime){rt.stopAllSounds?.();for(const a of rt.all(astream))rt.destroy(a);}
-export function gameOver(rt:GmRuntime){sndFreeAll(rt);rt.sound?.('snd_hurt1');rt.pendingRoom='room_gameover';}
+/** scr_gameover per chapter: from Chapter 2, flag 35 = 1 ends the battle silently as a loss (the Dojo). */
+const GAME_OVER:Readonly<Record<number,{hasNoGameOverFlag:boolean}>>={1:{hasNoGameOverFlag:false},2:{hasNoGameOverFlag:true},3:{hasNoGameOverFlag:true},4:{hasNoGameOverFlag:true}};
+export function gameOver(rt:GmRuntime){
+ for(const [e,h] of withHook(rt,'onGameOver'))h(e,rt);
+ const g=rt.globals;
+ if(forChapter(rt,GAME_OVER,'scr_gameover').hasNoGameOverFlag&&g.flag[35]===1){
+  g.turntimer=-1;g.flag[36]=1;g.flag[39]=1;return;
+ }
+ sndFreeAll(rt);rt.sound?.('snd_hurt1');rt.pendingRoom='room_gameover';
+}

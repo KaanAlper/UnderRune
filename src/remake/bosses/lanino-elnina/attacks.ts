@@ -36,7 +36,7 @@ export function createWeatherAttacks(object:(name:string)=>GmObjectDef){
  };
  const regular:GmObjectDef={...object('obj_regularbullet_elnina'),events:{
   create:s=>{bulletInit(s);Object.assign(s,{spin:0,spinspeed:0,imageAlpha:1,wall_destroy:1,bottomfade:0,damage:60,grazepoints:2,target:4});},
-  user5:(s,rt)=>{if(eq(s.active,1)){if(!eq(s.target,3))damage(s,rt);if(eq(s.target,3))damageAll(s,rt);if(eq(s.destroyonhit,1))rt.destroy(s);}},
+  user5:(s,rt)=>{s.target=4;if(eq(s.active,1)){if(!eq(s.target,3))damage(s,rt);if(eq(s.target,3))damageAll(s,rt);if(eq(s.destroyonhit,1))rt.destroy(s);}},
   step:(s,rt)=>{
    if(!rt.exists(heart))rt.destroy(s);
    if(eq(s.wall_destroy,1)){

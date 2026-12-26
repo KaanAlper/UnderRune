@@ -88,6 +88,8 @@ export function createBerdlyRematch(object:(name:string)=>GmObjectDef,services:B
   acts:(s,rt)=>berdlyRematchActs(s,rt,services.dialogue,rivalRoutePhase(rt)),actsDone:()=>{},
   afterStep:services.snowgraveScene,
   hooks:{
+   // The weird route's last battle ends in the scene; here it is won once Noelle has left.
+   battleOutcome:(s,rt)=>s.sidebcon===11&&rt.globals.fighting===0?'victory':undefined,
    onHeroVictory:(_e,s,rt)=>{if(s._sideb===1&&s._victoried===0){const seq=rt.create(object('obj_noellevictory_example'),s.x,s.y);s._victorysequence=seq.id;seq.depth=s.depth-1;s._victoried=1;s.imageAlpha=0;}},
    adjustSpellInfo:(_e,s,rt,id)=>{if(id===10){if(rt.globals.flag[924]<4)s.spelltarget=3;else s.spellanim=1;}},
    castSpecialSpell:(_e,s,rt,id)=>{if(id!==10)return false;castBerdlySnowgrave(s,rt,object);return true;},

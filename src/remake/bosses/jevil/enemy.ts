@@ -171,7 +171,7 @@ function pirouette(s:GmInstance,rt:GmRuntime){
   g.maxhp[1]=max[a];g.maxhp[a]=max[b];g.maxhp[b]=max[1];g.hp[1]=hp[a];g.hp[a]=hp[b];g.hp[b]=hp[1];
   const ctl=findController(rt);
   if(ctl){const col=[...ctl.hpcolor];ctl.hpcolor[0]=col[a-1];ctl.hpcolor[a-1]=col[b-1];ctl.hpcolor[b-1]=col[0];}
-  for(let i=1;i<=3;i++)if(g.hp[i]<1){const share=Math.floor(g.hp[i]/3);g.hp[1]+=share;g.hp[2]+=share;g.hp[3]+=share;g.hp[i]=1;}
+  for(let i=1;i<=3;i++)if(g.hp[i]<1){for(let to=1;to<=3;to++)g.hp[to]+=Math.floor(g.hp[i]/3);g.hp[i]=1;}
   for(let i=1;i<=3;i++)if(g.hp[i]<1)g.hp[i]=1;
   for(let i=0;i<3;i++){g.charmove[i]=1;g.charcantarget[i]=1;g.chardead[i]=0;}
   rt.sound?.('snd_weirdeffect');

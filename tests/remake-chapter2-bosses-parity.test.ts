@@ -106,6 +106,7 @@ const BOSS_ENCOUNTERS=new Set(['57','58','59','60','62','63','81','82','83','84'
 const LONG=process.env.LONG_PARITY==='1';
 const runs=fs.existsSync('.tools/oracle')?fs.readdirSync('.tools/oracle').filter(f=>/^ch2-(\d+)-s11-god[a-z-]*\.ndjson$/.test(f)&&(LONG||!/long\.ndjson$/.test(f)))
  .map(f=>f.replace(/\.ndjson$/,'')).filter(f=>BOSS_ENCOUNTERS.has(f.split('-')[1])):[];
+if(!runs.length)describe.skip('Chapter 2 bosses against the original (local recordings absent)',()=>{it('requires local recordings',()=>{});});
 for(const name of runs){
  const RUN='.tools/oracle/'+name;
  describe.skipIf(!chapter2RecordingReady(RUN))(`Chapter 2 encounter ${name.split('-')[1]} against the original (local recording ${name})`,()=>{

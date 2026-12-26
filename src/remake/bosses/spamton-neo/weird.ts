@@ -33,7 +33,6 @@ function opening(s:GmInstance):[string,number]|undefined{
   return undefined;
  }
  if(s.balloonorder<10&&!s.haveusedfinalattack){const line=OPEN[s.balloonorder++];return [...line];}
- if(s.rr===9&&s.finalattackconversationcon===0)return ['93_0',25];
  return undefined;
 }
 function beforeTalk(s:GmInstance,rt:GmRuntime){

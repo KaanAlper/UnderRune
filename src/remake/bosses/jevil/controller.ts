@@ -171,8 +171,8 @@ function jevilAttack(s:GmInstance,rt:GmRuntime){
     ring.side=rt.random.choose(0,1);ring.grav=0.45;ring.maxspade=10;inheritBullet(s,ring);s.btimer=0;
    }
    break;
-  case 70:if(s.btimer>=20&&rt.globals.turntimer>=30)teleport(s,rt,1);break;
-  case 71:if(s.btimer>=9&&rt.globals.turntimer>=20)teleport(s,rt,null);break;
+  case 70:if(ge(s.btimer,20)&&ge(rt.globals.turntimer,30))teleport(s,rt,1);break;
+  case 71:if(ge(s.btimer,9)&&ge(rt.globals.turntimer,20))teleport(s,rt,null);break;
   case 72:
    if(s.btimer>=18){
     s.btimer=0;
@@ -258,7 +258,7 @@ function finalChaos(s:GmInstance,rt:GmRuntime){
   if(t===66||t===98)drop(310);
   if(t===130){
    const l=rt.create(laserScythe,vx+320,-320);s.lastscythe=l.id;
-   s.p=0;s.vol=0;s.vol2=1;rt.sound?.('snd_rumble');
+   s.p=0;s.vol=0;s.vol2=1;s.rumnoise=rt.soundLoop?.('snd_rumble')??-1;
    l.vspeed=1;l.gravity=0.02;l.imageXscale=16;l.imageYscale=16;l.scale=16;l.rotspeed=0;l.remrot=160;l.imageAngle=160;
    const w=rt.create(marker,vx+320,vy-40);s.fadewhite=w.id;
    w.sprite='spr_tallpx';w.imageXscale=400;w.imageYscale=2;w.depth=-100;w.imageAlpha=-0.3;
@@ -272,9 +272,9 @@ function finalChaos(s:GmInstance,rt:GmRuntime){
  }
  if(s.special===3){
   for(const h of rt.all(heart)){h.x=vx+320;h.y=vy+120;}
-  s.vol-=0.1;
+  s.vol-=0.1;rt.sourceAudio?.volume(s.rumnoise,Math.max(0,s.vol),0);
   const w=rt.byId(s.fadewhite)!;w.imageAlpha=w.imageAlpha-0.1;
-  if(le(w.imageAlpha,0)){g.turntimer=11;s.special=4;}
+  if(le(w.imageAlpha,0)){rt.soundStop?.(s.rumnoise);g.turntimer=11;s.special=4;}
  }
  s.realtimer+=1;
 }

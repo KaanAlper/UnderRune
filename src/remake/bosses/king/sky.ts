@@ -15,8 +15,8 @@ export const kingBulletController:GmObjectDef={...bulletController,events:{...bu
   if(s.typechoice===1){s.xx=rt.view.x-60;s.yy=rt.random.random(320);}
   if(s.typechoice===2){s.xx=rt.view.x+700;s.yy=rt.random.random(320);}
   const c=rt.create(skyChain,s.xx,s.yy);s.chain=c.id;
-  // Type34 passes the OBJECT id (255); native object variable writes select its first active instance.
-  const recipient=s.type===34?rt.first(skyChain):c;if(recipient)inheritBullet(s,recipient);
+  // Type 34 passes the object index (255); GML dot-assignment through an object id writes to every active instance.
+  for(const recipient of s.type===34?rt.all(skyChain):[c])inheritBullet(s,recipient);
   s.btimer=0;
  },
 }};

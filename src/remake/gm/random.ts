@@ -28,5 +28,6 @@ export class GmRandom{
  choose<T>(...options:T[]):T{return options[this.next()%options.length];}
  /** [index, s0..s15], the layout written by the runtime's parity trace. */
  snapshot(){return [this.index,...this.state];}
+ load(snapshot:readonly number[]){this.index=snapshot[0];this.state.set(snapshot.slice(1,17));}
  static restore(snapshot:readonly number[]){const r=new GmRandom();r.index=snapshot[0];r.state.set(snapshot.slice(1,17));return r;}
 }

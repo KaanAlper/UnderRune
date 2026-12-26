@@ -2,8 +2,8 @@
 // that stop near the soul and fire volleys.
 import type {GmInstance,GmObjectDef,GmRuntime} from '../../gm/runtime';
 import {lengthdirX,lengthdirY,ge,le} from '../../gm/math';
-import {battleSolid,bulletGenParent,bulletParent,growtangle,heart,monsterParent,regularBullet} from '../../deltarune/battle';
-import {attackPhase} from '../../deltarune/controller';
+import {battleSolid,spareAnim,bulletGenParent,bulletParent,growtangle,heart,monsterParent,regularBullet} from '../../deltarune/battle';
+import {attackPhase,monsterDefeat} from '../../deltarune/controller';
 import {defineEnemy} from '../../deltarune/enemy';
 import {defeatRun} from '../../deltarune/party';
 import {battleText,battleTextDefault,enemyBalloon,writer} from '../../deltarune/writer';
@@ -112,7 +112,9 @@ export const cloverEnemy:GmObjectDef=defineEnemy({name:'obj_clubsenemy',index:29
  attackWait:(_s,rt)=>{rt.globals.turntimer=150;},
  statusLine,acts,actsDone,
  monsterPosition:(s,rt)=>[s.x+rt.spriteWidth(s)/2+50,s.y+rt.spriteHeight(s)/2+40],
- events:{draw},
+ events:{draw,
+  // obj_monsterparent's spare: the picture that fades with stars.
+  user10:(s,rt)=>{const a=rt.create(spareAnim,s.x,s.y);a.sprite=s.sparedsprite;a.imageIndex=0;a.imageXscale=s.imageXscale;a.imageYscale=s.imageYscale;monsterDefeat(s,rt);rt.destroy(s);}},
 });
 
 export const cloverAttackObjects=[cloverBulletController,clubsBullet,clubsBulletDark];

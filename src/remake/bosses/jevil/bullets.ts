@@ -23,6 +23,7 @@ export const suitBomb:GmObjectDef={name:'obj_suitbomb',index:270,parent:bulletPa
    if(s.timer>=s.maxtimer){s.con=2;s.timer=0;s.speed=0;}
   }
   if(s.con===2){
+   for(const j of rt.instances)if(j.live&&j.object.name==='obj_joker')j.burstnoise=1;
    if(s.type===0){
     s.dir=rt.random.random(360);s.maxe=12;
     for(let i=0;i<12;i++){

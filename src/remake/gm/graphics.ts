@@ -22,6 +22,14 @@ export interface GmGraphics{
  spritePart?(name:string,frame:number,left:number,top:number,width:number,height:number,x:number,y:number,xscale:number,yscale:number,blend:number,alpha:number):void;
  /** draw_sprite_pos: a frame mapped to four room-space corners, independent of its origin. */
  spritePos?(name:string,frame:number,x1:number,y1:number,x2:number,y2:number,x3:number,y3:number,x4:number,y4:number,alpha:number):void;
+ /** A crop drawn as a solid colour through its alpha. */
+ spritePartFog?(name:string,frame:number,left:number,top:number,width:number,height:number,x:number,y:number,xscale:number,yscale:number,color:number,alpha:number):void;
+ /** A surface region drawn as a solid colour through its alpha. */
+ surfacePartFog?(id:number,left:number,top:number,width:number,height:number,x:number,y:number,xscale:number,yscale:number,color:number,alpha:number):void;
+ /** gpu_set_colorwriteenable's colour channels: false leaves the target's colours alone. */
+ colorWrite?(enabled:boolean):void;
+ /** The active shader by name (null: none) and its uniforms, for the sprite and surface draws that follow. */
+ shader?(name:string|null,uniforms:Readonly<Record<string,readonly number[]>>,textures?:Readonly<Record<string,{sprite:string;frame:number}>>):void;
  spriteFog?(name:string,frame:number,x:number,y:number,xscale:number,yscale:number,angle:number,color:number,alpha:number):void;
  /** draw_background_tiled_ext: frame 0 repeated over the whole view from (x, y). */
  spriteTiled?(name:string,x:number,y:number,xscale:number,yscale:number,blend:number,alpha:number,frame?:number):void;
@@ -65,7 +73,7 @@ export interface GmGraphics{
  text(x:number,y:number,text:string,style:TextStyle):void;
 }
 /** GameMaker blend modes the remake draws with. */
-export type BlendMode='normal'|'add'|'subtract'|'add-preserve-alpha'|'normal-preserve-alpha'|'dest-alpha-add'|'dest-alpha-copy'|'dest-alpha-inverse'|'multiply';
+export type BlendMode='normal'|'add'|'subtract'|'add-preserve-alpha'|'normal-preserve-alpha'|'dest-alpha-add'|'dest-alpha-copy'|'dest-alpha-inverse'|'dest-alpha-cover'|'copy'|'multiply';
 /** GML draw state (draw_set_color, draw_set_alpha, draw_set_font, draw_set_halign/valign). */
 export interface DrawState{color:number;alpha:number;font:string;halign:HAlign;valign:HAlign}
 export const C={white:0xffffff,black:0,red:0x0000ff,lime:0x00ff00,green:0x008000,aqua:0xffff00,purple:0x800080,gray:0x808080,ltgray:0xc0c0c0,yellow:0x00ffff,orange:0x40a0ff};

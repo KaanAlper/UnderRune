@@ -1,6 +1,7 @@
 import type {GmInstance,GmRuntime} from '../gm/runtime';
 import {C,mergeColor} from '../gm/graphics';
-import {controllerScripts2,type ControllerScripts} from './controller-script-parts';
+import {snd} from './sound';
+import {controllerScripts2,levelUpTo,type ControllerScripts} from './controller-script-parts';
 import {resetChapter2Actors,spellMenuSetupChapter2} from './chapter2';
 import {spellInfo4} from './chapter4-menu-info';
 import {sourceText} from '../host/text';
@@ -23,5 +24,5 @@ export const controllerScripts4:ControllerScripts={...controllerScripts2,
  beforeHeroes:(s,rt)=>{s.rabbickvar=rt.random.choose(0,1,2);},afterCreate:afterCreate4,
  reward:(s,rt)=>{controllerScripts2.reward(s,rt);const g=rt.globals;if(g.charweapon[1]===53)g.monstergold[3]+=Math.floor(g.monstergold[3]/20);let count=0;for(const c of g.char)if(c>0)count+=(g.chararmor1[c]===54?1:0)+(g.chararmor2[c]===54?1:0);g.monstergold[3]-=g.monstergold[3]*count*.1;},
  victoryText:rt=>{rt.globals.battletyper=4;const c=rt.instances.find(i=>i.live&&i.object.name==='obj_battlecontroller');return c?.gersonend?subst(sourceText('obj_battlecontroller_slash_Step_0_gml_101_0'),rt.globals.monsterexp[3],rt.globals.monstergold[3]):controllerScripts2.victoryText(rt);},
- victoryLevelUp:rt=>{if(rt.globals.flag[63]===1)throw Error('Chapter 4 violent-victory level progression requires a story save');},
+ victoryLevelUp:rt=>{if(rt.globals.flag[63]===1){snd(rt,'snd_dtrans_lw',2,0.7);levelUpTo(rt,[240,290,210],1580,1618);}},
 };

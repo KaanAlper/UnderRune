@@ -136,7 +136,7 @@ export function itemShift(rt:GmRuntime,index:number){const g=rt.globals;g.item[1
 /** scr_spellconsumeb: the chosen spell (or SPARE's 100) is this character's action. */
 export function spellConsume(s:GmInstance,rt:GmRuntime){
  const g=rt.globals,t=g.charturn;
- g.tension-=s.cost;g.faceaction[t]=2;g.charaction[t]=2;
+ g.tension-=g.chapter>=3?Math.floor(Math.floor(s.cost/g.maxtension*100)*2.5):s.cost;g.faceaction[t]=2;g.charaction[t]=2;
  g.charspecial[t]=controllerScripts(rt).mergedSpells(rt)?g.battlespell[t][g.bmenucoord[2][t]]:g.spell[g.char[t]][g.bmenucoord[2][t]];g.tensionselect=0;
  nextHero(s,rt);
 }
@@ -183,7 +183,8 @@ export function prevHero(s:GmInstance,rt:GmRuntime){
 /** scr_endturn: everyone has chosen. Text goes; the ACT (if any) runs first, otherwise the attack phase. */
 function endTurn(s:GmInstance,rt:GmRuntime){
  const g=rt.globals;
- for(s.i=0;s.i<12;s.i++)g.item[s.i]=s.tempitem[s.i][g.charturn];
+ // Used items stay in the bag during the Hammer of Justice.
+ if(!withHook(rt,'keepsUsedItems').length)for(s.i=0;s.i<12;s.i++)g.item[s.i]=s.tempitem[s.i][g.charturn];
  for(s.i=0;s.i<12;s.i++)for(s.j=0;s.j<3;s.j++)s.tempitem[s.i][s.j]=g.item[s.i];
  s.moveswapped=0;
  destroyAll(rt,writer);destroyAll(rt,face);for(const f of smallFaces(rt))rt.destroy(f);
@@ -206,6 +207,7 @@ export function nextAct(rt:GmRuntime,caller:GmInstance){if(forChapter(rt,NEXT_AC
  * (obj_attackpress); with no enemy left, the battle is won. */
 export function attackPhase(rt:GmRuntime){
  const g=rt.globals,c=findController(rt);if(!c)return;
+ if(withHook(rt,'endsWithoutAttackPhase').some(([e,h])=>h(e,rt)))return;
  c.techwon=0;if(monsterPop(rt)===0)c.techwon=1;
  if(c.techwon===0){
   controllerScripts(rt).beforeAttack(c,rt);
@@ -286,6 +288,8 @@ export function mnEndTurn(s:GmInstance,rt:GmRuntime){
  for(const m of rt.all(monsterParent)){m.attacked=0;m.talked=0;m.acting=0;}
  controllerScripts(rt).resetActors(s,rt);
  if(s.skip===1){if(g.char[0]===2&&g.charauto[2]===1){g.acting[0]=1;g.myfight=3;}endTurn(s,rt);}
+ // An enemy can run this itself (Berdly, with Kris down): the array comes into being here.
+ gmArray(s,'tempitem',()=>grid(13,3,0));
  for(s.i=0;s.i<12;s.i++)for(s.j=0;s.j<3;s.j++)s.tempitem[s.i][s.j]=g.item[s.i];
 }
 /** scr_endcombat: the battle is over; obj_endbattle fades it out, and the host sees room 'battle_end'. */

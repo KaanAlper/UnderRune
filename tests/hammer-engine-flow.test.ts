@@ -35,7 +35,7 @@ it('steals a chosen bag item through keyboard menus and disables the item comman
  const b=new EngineBattle(loadSprites(4),source,loadout,'ch4-160',11,{development:true,chapterHost:installChapter4BossHost}),rt=b.rt,g=rt.globals;for(let f=0;f<50;f++)b.step();
  const c=findController(rt)!;g.hp[2]=100;g.bmenucoord[0][0]=2;let steal=false;
  for(let f=0;f<500;f++){rt.input.pressed=new Set(f%8===0?[90,67]:[]);rt.input.held=new Set([38]);b.step();rt.draw();steal||=rt.instances.some(s=>s.live&&s.object.name==='obj_gerson_item_steal_anim');expect(g.hp[2]).toBeLessThanOrEqual(100);if(c.disableitembutton===1&&!rt.instances.some(s=>s.live&&s.object.name==='obj_gerson_item_steal_anim'))break;}
- expect(steal).toBe(true);expect(g.item[0]).toBe(0);expect(c.disableitembutton).toBe(1);
+ expect(steal).toBe(true);/* scr_endturn leaves the bag alone in this battle. */expect(g.item[0]).toBe(1);expect(c.disableitembutton).toBe(1);
 });
 it('OKHeal grows its source counter and Hammer progress; Rude Buster is reflected without ordinary HP damage',()=>{
  setSourceText(chapterText(4));const b=new EngineBattle(loadSprites(4),equipment,defaultLoadout(),'ch4-160',11,{development:true,chapterHost:installChapter4BossHost}),rt=b.rt,g=rt.globals;
@@ -47,17 +47,17 @@ it('OKHeal grows its source counter and Hammer progress; Rude Buster is reflecte
  for(let f=0;f<500;f++){const incoming=rt.instances.find(s=>s.live&&s.object.name==='obj_gerson_rudebuster');rt.input.pressed=new Set(incoming&&incoming.susieattackcon===0&&incoming.x<330?[90]:[]);b.step();rt.draw();if(enemy.rudebusterhitcountmax>=2&&enemy.state===0)break;}
  expect(enemy.rudebusterhitcountmax).toBe(2);expect(enemy.progress).toBeGreaterThan(9);expect(g.monsterhp[0]).toBe(hp);
 });
-for(const version of [0,1])it(`finishes source ending ${version} through the real controller and writer`,()=>{
+for(const [version,expected] of [[0,'defeat'],[1,'victory']] as const)it(`finishes source ending ${version} through the real controller and writer`,()=>{
  setSourceText(chapterText(4));const b=new EngineBattle(loadSprites(4),equipment,defaultLoadout(),'ch4-160',11,{development:true,chapterHost:installChapter4BossHost}),rt=b.rt,g=rt.globals;
  for(let f=0;f<50;f++)b.step();const enemy=rt.instances.find(s=>s.live&&s.object.name==='obj_hammer_of_justice_enemy')!;
  Object.assign(enemy,{endcon:1,endtimer:0,end_cutscene_version:version,introtalkcon:-1,attacked:1,talked:1});g.myfight=-1;g.mnfight=-1;
  for(let f=0;f<1800&&!b.ending;f++){rt.input.pressed=new Set(f%8===0?[90,67]:[]);b.step();rt.draw();}
- expect(b.ending).toBe('victory');
+ expect(b.ending).toBe(expected);
 });
-it('keeps Hammer minimum damage text separate from HP loss and caches the source party HP',()=>{
+it('takes at least five HP a hit from the Hammer and caches the source party HP',()=>{
  setSourceText(chapterText(4));const b=new EngineBattle(loadSprites(4),equipment,defaultLoadout(),'ch4-160',11,{development:true,chapterHost:installChapter4BossHost}),rt=b.rt,g=rt.globals;
  for(let f=0;f<50;f++)b.step();const bullet=rt.create({name:'test_contact',index:-999},0,0);Object.assign(bullet,{damage:1,target:0,element:0});g.inv=-1;g.invc=.5;g.battledf[0]=0;const hp=g.hp[2];damage(bullet,rt);
- expect(g.hp[2]).toBe(hp-1);expect(bullet.tdamage).toBe(5);expect(bullet.hpdiff).toBe(5);expect(rt.byId(bullet.dmgwriter)!.damage).toBe(5);expect(g.damage_cache).toEqual([hp,200,200]);expect(g.inv).toBe(20);
+ expect(g.hp[2]).toBe(hp-5);expect(bullet.tdamage).toBe(5);expect(bullet.hpdiff).toBe(5);expect(rt.byId(bullet.dmgwriter)!.damage).toBe(5);expect(g.damage_cache).toEqual([hp,200,200]);expect(g.inv).toBe(20);
 });
 it('opens a fresh Hammer battle with solo Susie and a real command menu',()=>{
  setSourceText(chapterText(4));const b=new EngineBattle(loadSprites(4),equipment,defaultLoadout(),'ch4-160',11,{development:true,chapterHost:installChapter4BossHost});

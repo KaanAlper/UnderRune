@@ -149,7 +149,7 @@ function drawWriter(s:GmInstance,rt:GmRuntime){
   if(ch==='%'){
    accept=0;if(at(s.mystring,n-1)==='/')s.halt=2;
    if(at(s.mystring,n+1)==='%'){destroyWriter(s,rt);return;}
-   else if(s.halt!==2){nextMessage(s,rt);return;}
+   else if(s.halt!==2){nextMessage(s,rt);s.skipme=0;s.siner+=1;return;}
   }
   if(ch==='\\'){
    const n1=at(s.mystring,n+1),n2=at(s.mystring,n+2);

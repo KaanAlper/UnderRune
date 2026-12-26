@@ -162,7 +162,6 @@ export function createFlurry(object:(name:string)=>GmObjectDef){
    if(eq(s.timer,35+s.hurt_delay)&&eq(s.playerstrike,1)){
     s.playerstrike=0;soul(rt).imageAlpha=1;if(!eq(s.target,3))damageMaxHp(s,rt,0.66,false,true);rt.globals.inv=rt.globals.invc*30;rt.destroy(s);
    }
-   pinSoul(s,rt);
   },
   draw:(s,rt)=>{
    if(s.slash)rt.drawSelf(s);else{rt.drawBlendMode('add');const e=easeOut(clamp01(s.timer/30),3),spin=(e*15-15)*s.flip,g=instance(rt,first(rt,manager).growtangle);rt.drawSprite('spr_pxwhite10_center',0,g.x+s.xoffset,g.y+s.yoffset,e*180,lerp(4,0,e),spin+s.imageAngle+s.angleoffset,mergeColor(C.black,C.red,0.5),1);rt.drawBlendMode('normal');}

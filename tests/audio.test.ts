@@ -53,3 +53,17 @@ it('suspends ongoing native loops at pause and mute, then resumes with the origi
  expect(voices[1].playbackRate.value).toBe(.6);expect(voices[1]).toMatchObject({loop:true});audio.setMuted(true);audio.setMuted(false);
  expect(voices).toHaveLength(3);audio.sourceStop(id);expect(voices[2].stop).toHaveBeenCalledOnce();audio.dispose();audio.pause(false);expect(voices).toHaveLength(3);
 });
+it('clears paused state on stop and empty menu playlists so source streams and effects play on the next battle',async()=>{
+ const {audio,voices}=setup(),played:string[]=[];
+ class FakeAudio{loop=false;preservesPitch=true;volume=1;muted=false;constructor(readonly src:string){}play(){played.push(this.src);return Promise.resolve();}pause(){}removeAttribute(){}load(){}}
+ vi.stubGlobal('Audio',FakeAudio);
+ const tracks=new AudioManager(false,['pink']);tracks.unlock();
+ tracks.pause(true);tracks.playMenu([]);tracks.streamPlay('pink');
+ expect(played).toHaveLength(1);
+ tracks.pause(true);tracks.stop();tracks.streamPlay('pink');
+ expect(played).toHaveLength(2);
+ await audio.prepareEffects({snd_hit:{url:'/hit.wav',volume:1,pitch:1}});
+ audio.pause(true);audio.stop();audio.sourceEffect('snd_hit');
+ expect(voices).toHaveLength(1);
+ tracks.dispose();audio.dispose();
+});

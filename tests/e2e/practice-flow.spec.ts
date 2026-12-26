@@ -34,6 +34,8 @@ for(const [id,name,party] of [
  await page.goto('/?demo=1');
  for(const button of ['DELTARUNE remote','Connect DELTARUNE','Connect device','Chapter 2'])await page.getByRole('button',{name:button,exact:true}).click();
  await page.locator('#boss-select').selectOption(id);await page.getByRole('button',{name:`Battle ${name} ${id}`,exact:true}).click();
+ // Berdly's alley battle asks for its route first.
+ if(id==='ch2-82')await page.getByRole('dialog',{name:'Choose route',exact:true}).getByRole('button',{name:'Normal route',exact:true}).click();
  const prep=page.getByRole('dialog',{name,exact:true});await expect(prep.locator('.prep-hero')).toHaveCount(party);
  await prep.getByRole('button',{name:'START BATTLE',exact:true}).click();
  const status=page.locator('#status');await expect(status).toContainText('command',{timeout:20000});

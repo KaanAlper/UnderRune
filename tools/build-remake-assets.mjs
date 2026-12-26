@@ -2,10 +2,11 @@
 // every sprite named in src/remake (frames cut from the maintainer's own texture pages into atlas pages,
 // plus collision data) and the fonts it uses. Output goes to public/generated/remake/ch<N>/ (git-ignored;
 // published only with the Pages build). Usage: node tools/build-remake-assets.mjs [chapter]
+import {gameDir} from './game-dir.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {parseSounds,embeddedAudio} from './sound-assets.mjs';
 import {englishLocalization,localizationDefaults} from './source-localization.mjs';
 import {referencedLiterals,referencedTextKeys} from './remake-text-keys.mjs';
@@ -35,16 +36,36 @@ const chapterSources=(await sources(remakeRoot)).filter(file=>{
  return parts[0]!=='bosses'||bossChapters[parts[1]]===undefined||bossChapters[parts[1]]===chapter;
 });
 const text = (await Promise.all(chapterSources.map(f => fs.readFile(f, 'utf8')))).join('\n');
+// A chapter that runs on its own compiled code (tools/compile-chapter.mjs) names its assets there.
+const compiledFile = path.join(out, 'battle.js');
+const compiled = await fs.readFile(compiledFile, 'utf8').catch(error => {if (error.code === 'ENOENT') return null; throw error;});
+const compiledInfo = compiled === null ? null : await import(pathToFileURL(compiledFile).href);
+const code = compiled === null ? '' : compiled.slice(compiled.indexOf('export function install('));
 // GameMaker 2 stores backgrounds (bg_) as sprites too.
 const objectMetadata=JSON.parse(await fs.readFile(path.join(root,'src','remake','host',`chapter${chapter}-resources.json`),'utf8').catch(error=>{if(chapter===1&&error.code==='ENOENT')return '[]';throw error;}));
 const names = remakeSpriteDependencies(text,objectMetadata,new Set(index.sprites.map(s=>s.name)));
+if (compiledInfo) {
+  // Tile sets become sprites of one frame; the code cuts tiles out of them.
+  for (const [name, {texture}] of Object.entries(compiledInfo.tilesets)) {
+    const sprite = `tileset_${name}`, size = {name: sprite, width: texture.bw, height: texture.bh, originX: 0, originY: 0};
+    index.sprites.push({...size, frames: [texture]}); names.add(sprite);
+    collision.sprites.push({...size, bboxMode: 1, left: 0, right: texture.bw - 1, top: 0, bottom: texture.bh - 1, sepMasks: 0, frames: 1, special: false, playbackSpeed: 1, playbackType: 1});
+  }
+  for (const n of compiledInfo.usedSprites) names.add(n);
+  const running = new Set([...code.matchAll(/(obj_\w+):\{events:\{/g)].map(m => m[1]));
+  for (const [, name, , sprite, mask] of compiledInfo.objects) if (running.has(name)) for (const n of [sprite, mask]) if (n) names.add(n);
+}
 // Sprite fonts the code names through font_add_sprite_ext, and bitmap fonts by name.
 // Sprite fonts made with font_add_sprite_ext: damage numbers, and global.hpfont (its map is the digits plus - and +).
 const spriteFonts = {damagefont: {sprite: 'spr_numbersfontbig', map: '0123456789', proportional: true, sep: 0}, hpfont: {sprite: 'spr_numbersfontsmall', map: '0123456789-+', proportional: false, sep: 2}};
 // From Chapter 2, mercy is shown in gold digits (global.damagefontgold).
 if (chapter >= 2) spriteFonts.damagefontgold = {sprite: 'spr_numbersfontbig_gold', map: '0123456789+-%', proportional: true, sep: 0};
+if (chapter === 5) {
+  spriteFonts.damagefontgold.map = '0123456789+-%/F$';
+  spriteFonts.damagefontpink = {sprite: 'spr_numbersfontbig_pink', map: '0123456789+-%/P$', proportional: true, sep: 0};
+}
 for (const f of Object.values(spriteFonts)) names.add(f.sprite);
-const fontNames = new Set(text.match(/\bfnt_[A-Za-z0-9_]+/g) ?? []);
+const fontNames = new Set((text + code).match(/\bfnt_[A-Za-z0-9_]+/g) ?? []);
 
 // Shelf packing into 2048x2048 pages, tallest frames first.
 const SIZE = 2048, PAD = 1;
@@ -64,6 +85,7 @@ for (const p of pieces) {
 }
 await fs.rm(out, {recursive: true, force: true});
 await fs.mkdir(out, {recursive: true});
+if (compiled !== null) await fs.writeFile(compiledFile, compiled);
 for (const [i, pg] of pages.entries()) {
   const height = pg.y + pg.row;
   const layers = await Promise.all(pg.items.map(async p => {
@@ -95,12 +117,15 @@ for (const name of fontNames) {
   fonts[name] = {kind: 'bitmap', image: file, size: font.size, glyphs: Object.fromEntries(font.glyphs.map(g => [g.charCode, {x: g.x, y: g.y, w: g.w, h: g.h, shift: g.shift, offset: g.offset}]))};
 }
 const missing = [...names].filter(n => !sprites.some(s => s.name === n));
-const gameRoot=process.env.DELTARUNE_DIR??'C:/Program Files (x86)/Steam/steamapps/common/DELTARUNE';
+const gameRoot=gameDir();
 const gameChapter=path.join(gameRoot,`chapter${chapter}_windows`),data=await fs.readFile(path.join(gameChapter,'data.win'));
-const soundNames=new Set(text.match(/\b(?:snd_|motor_)[A-Za-z0-9_]+/g)??[]),sounds={},banks=new Map([[0,data]]);
+const soundNames=new Set((text+code).match(/\b(?:snd_|motor_|cyber_battle_backing)[A-Za-z0-9_]*/g)??[]),sounds={},banks=new Map([[0,data]]);
+// Numbered families: `snd_name_${n}` and 'snd_name'+....
+for(const [,prefix] of text.matchAll(/[`']((?:snd|motor)_[A-Za-z0-9_]+)(?:\$\{|'\s*\+)/g))for(const n of index.sounds)if(n.startsWith(prefix)&&/^_?\d+$/.test(n.slice(prefix.length)))soundNames.add(n);
+if(compiledInfo)for(const n of compiledInfo.usedSounds)soundNames.add(n);
 await fs.mkdir(path.join(out,'sounds'),{recursive:true});
 for(const sound of parseSounds(data,soundNames)){
- if(!/^(?:snd_|motor_)[A-Za-z0-9_]+$/.test(sound.name)||sound.group<0||sound.volume<0||!Number.isFinite(sound.pitch))throw Error('Invalid sound metadata');
+ if(!/^(?:snd_|motor_|cyber_battle_backing)[A-Za-z0-9_]*$/.test(sound.name)||sound.group<0||sound.volume<0||!Number.isFinite(sound.pitch))throw Error('Invalid sound metadata');
  if(sound.audio>=0&&!banks.has(sound.group))banks.set(sound.group,await fs.readFile(path.join(gameChapter,`audiogroup${sound.group}.dat`)));
  const sample=sound.audio===-1?await fs.readFile(path.join(gameChapter,sound.name+'.ogg')):embeddedAudio(banks.get(sound.group),sound.audio),format=sample.toString('ascii',0,4),extension=format==='RIFF'?'wav':format==='OggS'?'ogg':null;if(!extension)throw Error('Unsupported source audio: '+sound.name);
  const file=`sounds/${sound.name}.${extension}`;await fs.writeFile(path.join(out,file),sample);sounds[sound.name]={file,volume:sound.volume,pitch:sound.pitch};

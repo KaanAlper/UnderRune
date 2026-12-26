@@ -521,18 +521,23 @@ SPELLS[4]={pacifyImmune:[19,3,52,43],pacifyEffect:true,spareOwnEnding:[3,52],dua
  },
 }};
 /** Pacify on a tired enemy, as that enemy (scr_spell runs it in a with block). */
-function pacified(m:GmInstance,s:GmInstance,rt:GmRuntime,r:SpellRules){
+function pacified(m:GmInstance,s:GmInstance,rt:GmRuntime,r:SpellRules):boolean{
  const g=rt.globals,type=g.monstertype[m.myself];
+ const own=hooksOf(m)?.onPacified;
+ if(own){
+  const p=rt.create(pacifySpell,g.monsterx[m.myself],g.monstery[m.myself]);m._pspell=p.id;p.con=20;p.target=m.id;g.flag[51+m.myself]=3;
+  if(own(m,rt))return true;
+ }
  if(!r.pacifyImmune.includes(type)){
   if(r.pacifyEffect){
    const p=rt.create(pacifySpell,g.monsterx[m.myself],g.monstery[m.myself]+(type===33?-60:0));m._pspell=p.id;p.con=20;p.target=m.id;
   }
   g.flag[51+m.myself]=3;rt.userEvent(m,10);monsterDefeat(m,rt);
-  return;
+  return false;
  }
  if(r.immuneSleepEffect){if(r.immuneSleepEffect.includes(type)){const p=rt.create(pacifySpell,g.monsterx[m.myself],g.monstery[m.myself]);m._pspell=p.id;p.con=20;p.target=m.id;}}
- else if(r.pacifyEffect&&(type===52||type===43))throw Error(`scr_spell: Pacify on monster type ${type} is not ported yet`);
- m.pacifycon=1;g.spelldelay=999;
+ else if(r.pacifyEffect&&type===52)throw Error(`scr_spell: Pacify on monster type ${type} is not ported yet`);
+ m.pacifycon=1;g.spelldelay=999;return false;
 }
 /** scr_spell, run by the hero: what each spell, SPARE (100) and item (200 + id) does. The spell's values are the
  * hero's variables (spell, caster, star, damage, attack, healnum), as in the original. */
@@ -562,7 +567,7 @@ export function castSpell(s:GmInstance,rt:GmRuntime,spell:number,caster:number){
   case 3:{
    if(g.monster[s.star]===0)retargetSpell(s,rt);
    if(g.monster[s.star]===1){
-    if(g.monsterstatus[s.star]===1){const m=rt.byId(g.monsterinstance[s.star]);if(m)pacified(m,s,rt,r);}
+    if(g.monsterstatus[s.star]===1){const m=rt.byId(g.monsterinstance[s.star]);if(m&&pacified(m,s,rt,r))return;}
     else{
      // Chapter 2 reads the caster's own slot here (myself), not the enemy's.
      if(r.pacifyEffect&&g.monstertype[s.myself]===52)s.pacifycon=-2;
@@ -708,7 +713,8 @@ const SPELL_TEXT:Record<number,{lines:Record<number,number|string>;before?:(g:Re
 const ROTTEN_TEA='scr_text_slash_scr_text_gml_10567_0';
 SPELL_TEXT[3]={lines:{...SPELL_TEXT[2].lines,11:68,218:ROTTEN_TEA,219:ROTTEN_TEA,220:ROTTEN_TEA,221:ROTTEN_TEA,234:303,235:306,236:309,237:312,238:315,239:318},
  before:SPELL_TEXT[2].before};
-SPELL_TEXT[4]={lines:{...SPELL_TEXT[3].lines,11:76,201:118,260:329,261:332,262:335,263:338},before:(g,spell,L)=>{
+const ROTTEN_TEA4='scr_text_slash_scr_text_gml_11487_0';
+SPELL_TEXT[4]={lines:{...SPELL_TEXT[3].lines,218:ROTTEN_TEA4,219:ROTTEN_TEA4,220:ROTTEN_TEA4,221:ROTTEN_TEA4,11:76,201:118,260:329,261:332,262:335,263:338},before:(g,spell,L)=>{
  SPELL_TEXT[2].before?.(g,spell,L);if(spell>=234&&spell<=239||spell>=260&&spell<=263)g.msgno=0;
 }};
 export function spellText(s:GmInstance,rt:GmRuntime,spell:number,caster:number){
@@ -725,7 +731,11 @@ export function spellText(s:GmInstance,rt:GmRuntime,spell:number,caster:number){
  if(spell===100){
   s.cancelattack=0;g.msg[0]=subst(L(58),name,g.monstername[s.star]);retargetSpell(s,rt);
   if(g.mercymod[s.star]>=100)g.msg[0]=subst(L(62),name,g.monstername[s.star]);
-  else{g.msg[0]=subst(L(66),name,g.monstername[s.star]);if(g.monsterstatus[s.star]===1){g.msg[0]=subst(L(69),name,g.monstername[s.star]);g.msg[1]=L(70);}}
+  else{g.msg[0]=subst(L(66),name,g.monstername[s.star]);if(g.monsterstatus[s.star]===1){
+   // Who can use the tiredness: Ralsei, else Noelle, else nobody.
+   const other=g.chapter<2||g.char.includes(3)?null:g.char.includes(4)?[94,'95_0'] as const:[99,'100_0_b'] as const;
+   g.msg[0]=subst(L(other?.[0]??69),name,g.monstername[s.star]);g.msg[1]=other?lang('scr_spelltext_slash_scr_spelltext_gml_'+other[1]):L(70);
+  }}
   if(s.cancelattack===1)g.msg[0]=subst(L(73),name);
  }
  if(spell===203||spell===204){g.msg[0]=subst(L(spell===203?86:122),name);g.msg[1]=L(spell===203?87:123);}
@@ -1146,6 +1156,19 @@ export const defeatAnim:GmObjectDef={name:'obj_defeatanim',index:300,events:{
   if(s.t>=1){for(s.i=0;s.i<=80;s.i++){s.alph=.4;rt.drawSprite(s.sprite,s.imageIndex,s.x+4*s.i,s.y,s.imageXscale,s.imageYscale,0,s.imageBlend,s.alph-s.t/8+s.i/200);}if(s.t>=15)rt.destroy(s);}
  },
 }};
+/** obj_frozennpc, as it stands in a battle: the enemy's hurt picture with ice rising up it. */
+const ICE=mergeColor(0x800000,C.white,0.8);
+export const frozenEnemy:GmObjectDef={name:'obj_frozennpc',index:862,events:{
+ create:s=>{Object.assign(s,{imageSpeed:0,imageXscale:2,imageYscale:2,imageAlpha:0,timer:0,fresh:0});},
+ draw:(s,rt)=>{
+  if(s.fresh===0){s.imageAlpha=1;rt.sound?.('snd_petrify');s.fresh=2;}
+  rt.drawSelf(s);if(s.timer<1)s.timer+=0.05;
+  const data=s.sprite?rt.bank.get(s.sprite):undefined;if(!data)return;
+  const w=rt.spriteWidth(s),h=rt.spriteHeight(s),t=h/2-s.timer*(h/2),x=s.x-data.originX*s.imageXscale,y=s.y-data.originY*s.imageYscale+t*2;
+  for(const [dx,dy,alpha] of [[-2,-2,0.8],[2,-2,0.4],[-2,2,0.4],[2,2,0.8]])rt.drawSpritePartFog(s.sprite!,s.imageIndex,0,t,w,h-t,x+dx,y+dy,s.imageXscale,s.imageYscale,ICE,s.imageAlpha*alpha);
+  rt.drawBlendMode('add');rt.drawSpritePart(s.sprite!,s.imageIndex,0,t,w,h-t,x,y,s.imageXscale,s.imageYscale,ICE,s.imageAlpha*0.4);rt.drawBlendMode('normal');
+ },
+}};
 /** What a beaten enemy leaves behind, per chapter (scr_defeatrun's first half): Chapter 2 marks a recruitable enemy
  * that was beaten as lost (its recruit flag turns -1, with the LOST message), and a frozen one (Snowgrave) stays as
  * ice; a fatal blow (fatal) kills it instead of making it run. Returns whether it was frozen. */
@@ -1158,7 +1181,7 @@ const DEFEAT_RUN:Record<number,(s:GmInstance,rt:GmRuntime)=>boolean>={
   const lost=(frame:number)=>{const t=rt.create(recruitAnim,g.monsterx[s.myself],g.monstery[s.myself]-40);s._rtext=t.id;t.imageIndex=frame;};
   if(frozen){lost(12);if(s.recruitable===1)g.flag[flag]=-1;g.flag[63]=1;}
   if(s.recruitable===1&&g.flag[61]===0&&!frozen){g.flag[63]=1;if(g.flag[flag]!==-1){g.flag[flag]=-1;lost(7);}}
-  if(frozen)throw Error('scr_defeatrun: a frozen enemy (obj_frozennpc) is not ported yet');
+  if(frozen)return true;
   if(s.fatal===1)throw Error('scr_defeatrun: a fatal defeat (obj_deathanim) is not ported yet');
   return false;
  },
@@ -1166,8 +1189,8 @@ const DEFEAT_RUN:Record<number,(s:GmInstance,rt:GmRuntime)=>boolean>={
 };
 /** scr_defeatrun, run by the enemy: it runs off as obj_defeatanim (kept in its defeatanim), and is gone. */
 export function defeatRun(s:GmInstance,rt:GmRuntime){
- forChapter(rt,DEFEAT_RUN,'scr_defeatrun')(s,rt);
- const a=rt.create(defeatAnim,s.x,s.y);s.defeatanim=a.id;
+ const frozen=forChapter(rt,DEFEAT_RUN,'scr_defeatrun')(s,rt),a=rt.create(frozen?frozenEnemy:defeatAnim,s.x,s.y);s.defeatanim=a.id;
+ if(frozen)a.depth=s.depth;
  a.sprite=s.sprite;a.sprite=s.hurtsprite;a.imageIndex=0;a.imageXscale=s.imageXscale;a.imageYscale=s.imageYscale;
  rt.destroy(s);return a;
 }

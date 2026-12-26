@@ -1,9 +1,10 @@
+import {gameDir} from './game-dir.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const game=process.env.DELTARUNE_DIR??'C:/Program Files (x86)/Steam/steamapps/common/DELTARUNE';
+const game=gameDir();
 const catalog=JSON.parse(await fs.readFile(path.join(root,'src/bosses/catalog.json'),'utf8'));
 const output=path.join(root,'public/generated');await fs.mkdir(output,{recursive:true});
 const manifest={version:1,sprites:{},font:null,music:[],menuMusic:[],sourcePackages:[]};
@@ -62,7 +63,9 @@ try{
   manifest.utFont={...font,url:'/generated/ut-font.png'};}
  console.log('UNDERTALE: theater sprites and font');
 }catch(error){if(error.code!=='ENOENT')throw error;console.log('UNDERTALE not extracted; the theater uses its text fallback.');}
-const tracks=['nightmare_boss_heavy','joker','kingboss','lancerfight','lancer_susie','checkers','battle','cyber_battle','cyber_battle_end','queen_boss','boxing_boss','berdly_battle','berdly_battle_heartbeat_true','spamton_battle','spamton_neo_mix_ex_wip','spamton_neo_meeting','spamton_happy','ruruskaado','rouxls_battle','smart_race','knight','tenna_battle','gerson_theme_intro','gerson_theme_nointro','ch4_extra_boss','titan_battle','titan_spawn','ch4_battle','pink','flowery','flowery_iog','battle_vapor','rudebuster_boss'];
+const tracks=['nightmare_boss_heavy','joker','kingboss','lancerfight','lancer_susie','checkers','battle','cyber_battle','cyber_battle_end','queen_boss','boxing_boss','berdly_battle','berdly_battle_heartbeat_true','berdly_chase','mansion','spamton_battle','spamton_neo_mix_ex_wip','spamton_neo_meeting','spamton_happy','ruruskaado','rouxls_battle','smart_race','knight','tenna_battle','gerson_theme_intro','gerson_theme_nointro','ch4_extra_boss','titan_battle','titan_spawn','ch4_battle','pink','flowery','flowery_iog','battle_vapor','rudebuster_boss'];
+// Chapters that run on their compiled code name their own tracks.
+for(const chapter of [3,4,5])try{const {music}=await import(pathToFileURL(path.join(output,`remake/ch${chapter}/battle.js`)).href);for(const name of music)if(!tracks.includes(name))tracks.push(name);}catch(error){if(error.code!=='ERR_MODULE_NOT_FOUND')throw error;}
 await fs.mkdir(path.join(output,'music'),{recursive:true});
 // The game over's music: Chapter 1's drone, Chapter 2's theme and the darkness after giving up.
 for(const name of [...tracks,'AUDIO_DRONE','AUDIO_DEFEAT','AUDIO_DARKNESS']){const file=name+'.ogg';try{await fs.copyFile(path.join(game,'mus',file),path.join(output,'music',file));manifest.music.push(name);}catch{}}
