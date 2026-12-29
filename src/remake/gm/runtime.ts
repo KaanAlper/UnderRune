@@ -409,8 +409,10 @@ export class GmRuntime{
  }
  // Step and Alarm events run grouped by object index (then creation order); the others in creation order.
  private dispatch(event:GmEvent,perObject:boolean){
-  let list=this.instances.filter(i=>i.live&&resolveEvent(i.object,event));
-  if(perObject)list=list.map((i,n)=>({i,n})).sort((a,b)=>a.i.object.index-b.i.object.index||a.n-b.n).map(e=>e.i);
+  let list:GmInstance[]|undefined;
+  for(const i of this.instances)if(i.live&&resolveEvent(i.object,event))(list??=[]).push(i);
+  if(!list)return;
+  if(perObject&&list.length>1)list.sort((a,b)=>a.object.index-b.object.index);
   for(const inst of list)if(inst.live)this.run(inst,event);
  }
  private animate(){
@@ -433,7 +435,10 @@ export class GmRuntime{
  private outsideEvents(){
   const room=this.room,v=this.view;
   for(const event of ['outsideRoom','outsideView0'] as const){
-   const objects=[...new Set(this.instances.filter(i=>i.live&&resolveEvent(i.object,event)).map(i=>i.object))].sort((a,b)=>a.index-b.index);
+   let set:Set<GmObjectDef>|undefined;
+   for(const i of this.instances)if(i.live&&resolveEvent(i.object,event))(set??=new Set()).add(i.object);
+   if(!set)continue;
+   const objects=[...set].sort((a,b)=>a.index-b.index);
    for(const o of objects)for(const i of this.instances.filter(x=>x.live&&x.object===o)){
     if(!i.live)continue;
     const b=bbox(this.bank,i);
@@ -446,8 +451,10 @@ export class GmRuntime{
   }
  }
  private collide(){
-  const objects=[...new Set(this.instances.filter(i=>i.live).map(i=>i.object))].filter(o=>this.collisions(o).length)
-   .sort((a,b)=>this.collisions(a)[0].target.index-this.collisions(b)[0].target.index||a.index-b.index);
+  let set:Set<GmObjectDef>|undefined;
+  for(const i of this.instances)if(i.live&&this.collisions(i.object).length)(set??=new Set()).add(i.object);
+  if(!set)return;
+  const objects=[...set].sort((a,b)=>this.collisions(a)[0].target.index-this.collisions(b)[0].target.index||a.index-b.index);
   for(const obj of objects){
    const flat=this.collisions(obj);
    for(const self of this.instances.filter(i=>i.object===obj)){
@@ -480,8 +487,10 @@ export class GmRuntime{
   this.animate();
   this.dispatch('beginStep',true);
   for(let a=0;a<12;a++){
-   const key=`alarm${a}` as GmEvent;
-   const list=this.instances.map((i,n)=>({i,n})).filter(e=>e.i.live&&e.i.alarm[a]>0&&resolveEvent(e.i.object,key)).sort((x,y)=>x.i.object.index-y.i.object.index||x.n-y.n).map(e=>e.i);
+   let list:GmInstance[]|undefined;const key=`alarm${a}` as GmEvent;
+   for(const i of this.instances)if(i.live&&i.alarm[a]>0&&resolveEvent(i.object,key))(list??=[]).push(i);
+   if(!list)continue;
+   if(list.length>1)list.sort((x,y)=>x.object.index-y.object.index);
    for(const inst of list){if(!inst.live||inst.alarm[a]<=0)continue;inst.alarm[a]--;if(inst.alarm[a]===0){inst.alarm[a]=-1;this.run(inst,key);}}
   }
   this.dispatch('step',true);
@@ -504,7 +513,7 @@ export class GmRuntime{
  draw(){
   this.dispatch('preDraw',false);
   for(const event of ['beginDraw','draw','endDraw','drawGui'] as const){
-  if((event==='beginDraw'||event==='drawGui')&&!this.instances.some(i=>i.live&&resolveEvent(i.object,event)))continue;
+  if((event==='beginDraw'||event==='endDraw'||event==='drawGui')&&!this.instances.some(i=>i.live&&resolveEvent(i.object,event)))continue;
   let last=Infinity;
   for(;;){
    let depth=-Infinity;

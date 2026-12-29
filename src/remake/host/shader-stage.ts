@@ -31,11 +31,15 @@ export const stageShader=(name:string|null)=>name!==null&&name in FRAGMENTS;
 export class ShaderStage{
  readonly canvas=document.createElement('canvas');
  private gl:WebGLRenderingContext;private programs=new Map<string,{program:WebGLProgram;places:Map<string,WebGLUniformLocation|null>}>();
- private textures=new Map<string,WebGLTexture>();
+ private textures=new Map<string,WebGLTexture>();private verts=new Float32Array(16);
  constructor(width:number,height:number){
   this.canvas.width=width;this.canvas.height=height;
   const gl=this.canvas.getContext('webgl',{premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});if(!gl)throw Error('This battle needs WebGL, which the browser does not provide.');
   this.gl=gl;gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.disable(gl.BLEND);
+ }
+ resize(width:number,height:number){
+  if(this.canvas.width===width&&this.canvas.height===height)return;
+  this.canvas.width=width;this.canvas.height=height;this.gl.viewport(0,0,width,height);
  }
  private use(name:string){
   const gl=this.gl;let entry=this.programs.get(name);
@@ -61,8 +65,9 @@ export class ShaderStage{
   }else gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.uniform2f(place('size'),this.canvas.width,this.canvas.height);gl.uniform4f(place('tint'),(blend&255)/255,((blend>>8)&255)/255,((blend>>16)&255)/255,alpha);
   for(const [u,v] of Object.entries(uniforms)){const at=place(u);if(!at)continue;if(v.length===1)gl.uniform1f(at,v[0]);else if(v.length===2)gl.uniform2f(at,v[0],v[1]);else if(v.length===3)gl.uniform3f(at,v[0],v[1],v[2]);else gl.uniform4f(at,v[0],v[1],v[2],v[3]);}
-  const c=quad.corners,l=quad.left/picture.width,t=quad.top/picture.height,r=(quad.left+quad.width)/picture.width,b=(quad.top+quad.height)/picture.height;
-  gl.clear(gl.COLOR_BUFFER_BIT);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([c[0],c[1],l,t,c[2],c[3],r,t,c[4],c[5],l,b,c[6],c[7],r,b]),gl.STREAM_DRAW);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  const c=quad.corners,l=quad.left/picture.width,t=quad.top/picture.height,r=(quad.left+quad.width)/picture.width,b=(quad.top+quad.height)/picture.height,v=this.verts;
+  v[0]=c[0];v[1]=c[1];v[2]=l;v[3]=t;v[4]=c[2];v[5]=c[3];v[6]=r;v[7]=t;v[8]=c[4];v[9]=c[5];v[10]=l;v[11]=b;v[12]=c[6];v[13]=c[7];v[14]=r;v[15]=b;
+  gl.clear(gl.COLOR_BUFFER_BIT);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STREAM_DRAW);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   return this.canvas;
  }
 }

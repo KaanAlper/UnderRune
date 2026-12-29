@@ -7,6 +7,8 @@ export class AudioManager{
  private samples=new Map<string,{buffer:AudioBuffer;volume:number;pitch:number;url:string}>();private sampleCache=new Map<string,AudioBuffer>();private voices=new Map<AudioBufferSourceNode,{name:string;gain:GainNode;handle?:number;started?:number}>();
  private loops=new Map<number,{name:string;pitch:number;volume:number}>();private nextLoop=1;private trackName='';private trackFade:ReturnType<typeof setInterval>|null=null;
  private loads=new Set<AbortController>();
+ private bgLoads=new Set<AbortController>();
+ private effectGen=0;
  /** Music a source battle plays itself: several tracks at once, each paused, faded and freed by name. */
  /** The game itself paused the track: neither unpausing nor unmuting may restart it. */
  private trackHeld=false;
@@ -53,11 +55,38 @@ export class AudioManager{
   this.trackFade=setInterval(()=>{n++;track.volume=Math.max(0,start*(1-n/steps));if(n>=steps){if(this.trackFade!==null)clearInterval(this.trackFade);this.trackFade=null;track.pause();}},50);}
  setMuted(muted:boolean){this.muted=muted;for(const s of this.streams.values())s.audio.muted=muted;if(muted)this.stopEffects();else this.resumeLoops();if(this.track){this.track.muted=muted;if(!muted&&!this.trackHeld&&this.audible&&!this.paused)void this.track.play().catch(()=>{});}}
  pause(value:boolean){this.paused=value;for(const [n,s] of this.streams)if(value)s.audio.pause();else this.streamStart(n);if(value)this.stopEffects();else this.resumeLoops();if(!this.track)return;if(value)this.track.pause();else if(!this.muted&&!this.trackHeld&&this.audible)void this.track.play().catch(()=>{});}
+ private pendingLoads=new Map<string,{run:Promise<void>;bg:boolean}>();
+ private abortBgLoads(){for(const c of this.bgLoads)c.abort();this.bgLoads.clear();for(const [u,p] of this.pendingLoads)if(p.bg)this.pendingLoads.delete(u);}
+ private loadSample(name:string,s:SourceSound,ctx:AudioContext,signal?:AbortSignal,bg=false,gen?:number){
+  if(this.samples.get(name)?.url===s.url)return Promise.resolve();
+  const cached=this.sampleCache.get(s.url);if(cached){if(gen===undefined||this.effectGen===gen)this.samples.set(name,{buffer:cached,...s});return Promise.resolve();}
+  const existing=this.pendingLoads.get(s.url);
+  if(existing)return existing.run.then(()=>{const b=this.sampleCache.get(s.url);if(b&&!this.disposed&&(gen===undefined||this.effectGen===gen))this.samples.set(name,{buffer:b,...s});});
+  const pool=bg?this.bgLoads:this.loads;let run!:Promise<void>;
+  run=(async()=>{
+   const controller=new AbortController(),abort=()=>controller.abort(),timer=setTimeout(abort,15000);pool.add(controller);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
+   try{const response=await fetch(s.url,{signal:controller.signal});if(!response.ok)throw Error('Battle sound could not load. Please retry.');const buffer=await ctx.decodeAudioData(await response.arrayBuffer());controller.signal.throwIfAborted();if(!this.disposed){this.sampleCache.set(s.url,buffer);if(gen===undefined||this.effectGen===gen)this.samples.set(name,{buffer,...s});}}finally{clearTimeout(timer);pool.delete(controller);signal?.removeEventListener('abort',abort);if(this.pendingLoads.get(s.url)?.run===run)this.pendingLoads.delete(s.url);}
+  })();
+  this.pendingLoads.set(s.url,{run,bg});return run;
+ }
  async prepareEffects(sounds:Record<string,SourceSound>,signal?:AbortSignal){
   if(this.disposed)return;try{this.context??=new AudioContext();}catch{return;}const ctx=this.context;
-  await Promise.all(Object.entries(sounds).map(async([name,s])=>{if(this.samples.get(name)?.url===s.url)return;const cached=this.sampleCache.get(s.url);if(cached){this.samples.set(name,{buffer:cached,...s});return;}const controller=new AbortController(),abort=()=>controller.abort(),timer=setTimeout(abort,15000);this.loads.add(controller);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
-   try{const response=await fetch(s.url,{signal:controller.signal});if(!response.ok)throw Error('Battle sound could not load. Please retry.');const buffer=await ctx.decodeAudioData(await response.arrayBuffer());controller.signal.throwIfAborted();if(!this.disposed){this.sampleCache.set(s.url,buffer);this.samples.set(name,{buffer,...s});}}finally{clearTimeout(timer);this.loads.delete(controller);signal?.removeEventListener('abort',abort);}
-  }));
+  const gen=++this.effectGen;this.abortBgLoads();
+  const entries=Object.entries(sounds);let i=0;
+  await Promise.all(Array.from({length:Math.min(8,entries.length)},async()=>{while(i<entries.length){const [name,s]=entries[i++];await this.loadSample(name,s,ctx,signal,false,gen);}}));
+ }
+ /** Loads core battle UI/combat sounds before opening the fight, then streams the rest in the background so large
+  * chapters (200+ clips) start immediately without blocking on multi-megabyte voice/ambience files. */
+ async prepareEffectsDeferred(sounds:Record<string,SourceSound>,signal?:AbortSignal){
+  if(this.disposed)return;try{this.context??=new AudioContext();}catch{return;}const ctx=this.context;
+  const entries=Object.entries(sounds);
+  if(entries.length<=60){await this.prepareEffects(sounds,signal);return;}
+  const gen=++this.effectGen;this.abortBgLoads();
+  const core=/^snd_(select|menumove|text|txt|laz|damage|hurt|heal|swing|power|bell|noise|voice|splash|graze|tension|boost|item|spare|victory|tempbell|break|impact|jump|grab)/;
+  const first:typeof entries=[],rest:typeof entries=[];
+  for(const e of entries)(core.test(e[0])?first:rest).push(e);
+  let i=0;await Promise.all(Array.from({length:Math.min(8,first.length)},async()=>{while(i<first.length){const [name,s]=first[i++];await this.loadSample(name,s,ctx,signal,false,gen);}}));
+  let j=0;void Promise.all(Array.from({length:Math.min(4,rest.length)},async()=>{while(j<rest.length&&!this.disposed&&this.effectGen===gen){const [name,s]=rest[j++];try{await this.loadSample(name,s,ctx,undefined,true,gen);}catch{}}})).catch(()=>{});
  }
  sourceEffect(name:string,pitch=1,restart=false,volume?:number){
   if(this.muted||this.paused||!this.audible||!this.context||this.disposed)return;const sample=this.samples.get(name);if(!sample)return;
@@ -116,5 +145,5 @@ export class AudioManager{
  private releaseVoice(voice:AudioBufferSourceNode){const s=this.voices.get(voice);if(!s)return;voice.disconnect();s.gain.disconnect();this.voices.delete(voice);}
  private stopEffects(){for(const voice of this.voices.keys()){voice.stop();this.releaseVoice(voice);}}
  stop(){this.paused=false;this.menuList=null;for(const n of [...this.streams.keys()])this.streamFree(n);if(this.trackFade!==null)clearInterval(this.trackFade);this.trackFade=null;this.trackName='';for(const controller of this.loads)controller.abort();this.loops.clear();this.stopEffects();if(this.track){this.track.pause();this.track.removeAttribute('src');this.track.load();this.track=null;}}
- dispose(){this.stop();this.disposed=true;if(this.context)void this.context.close().catch(()=>{});}
+ dispose(){this.stop();this.abortBgLoads();this.disposed=true;if(this.context)void this.context.close().catch(()=>{});}
 }

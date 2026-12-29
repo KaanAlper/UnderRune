@@ -65,7 +65,7 @@ if (chapter === 5) {
   spriteFonts.damagefontpink = {sprite: 'spr_numbersfontbig_pink', map: '0123456789+-%/P$', proportional: true, sep: 0};
 }
 for (const f of Object.values(spriteFonts)) names.add(f.sprite);
-const fontNames = new Set((text + code).match(/\bfnt_[A-Za-z0-9_]+/g) ?? []);
+const fontNames = new Set(((text + code).match(/\bfnt_[A-Za-z0-9_]+/g) ?? []).filter(n => !n.startsWith('fnt_ja_')));
 
 // Shelf packing into 2048x2048 pages, tallest frames first.
 const SIZE = 2048, PAD = 1;
@@ -97,7 +97,7 @@ for (const [i, pg] of pages.entries()) {
     for(let j=0;j<rgba.length;j+=4)if(rgba[j+3]===0&&(rgba[j]!==0||rgba[j+1]!==0||rgba[j+2]!==0)){p.alphaZeroRgb=undefined;break;}
     return {input:await frame.png().toBuffer(),left:p.at.x,top:p.at.y};
   }));
-  await sharp({create: {width: SIZE, height: Math.max(1, height), channels: 4, background: {r: 0, g: 0, b: 0, alpha: 0}}}).composite(layers).png().toFile(path.join(out, `atlas${i}.png`));
+  await sharp({create: {width: SIZE, height: Math.max(1, height), channels: 4, background: {r: 0, g: 0, b: 0, alpha: 0}}}).composite(layers).png({compressionLevel: 6}).toFile(path.join(out, `atlas${i}.png`));
 }
 const frameOf = new Map(pieces.map(p => [`${p.sprite}:${p.frame}`, p]));
 const sprites = collision.sprites.filter(s => names.has(s.name)).map(s => {

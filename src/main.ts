@@ -49,7 +49,7 @@ const input=new Input(),clock=new FixedClock(),storage=browserStore(),prefs=load
 const playerProfile=new PlayerProfile(storage);
 const publicMode=import.meta.env.MODE==='pages'||new URLSearchParams(location.search).has('demo');
 const remakeCache=new Map<number,Awaited<ReturnType<typeof loadRemakeAssets>>>();
-let remake:PracticeSession|EngineBattle|null=null,publicLoadout:Loadout|null=null,remakeTick=0,publicPractice=false,remakeView:BattleView|null=null,patternEncounterId='';
+let remake:PracticeSession|EngineBattle|null=null,publicLoadout:Loadout|null=null,remakeTick=0,publicPractice=false,remakeView:BattleView|null=null,patternEncounterId='',remakeDirty=true;
 let remakeMenu=false;
 // Engine battles read key presses like the game: every press since the last game frame reaches its next frame.
 const remakePressed=new Set<number>();
@@ -89,14 +89,13 @@ function closeBattle(){victory=null;endingFaded=false;leaveArmedUntil=0;native?.
 // second DEVICE_MENU click) within a few seconds, so a reflexive Esc or one stray press never throws a battle away.
 let leaveArmedUntil=0;
 const battleOn=()=>!!remake&&!remake.outcome;
-function setPaused(value:boolean){if(!remake)return;remake.paused=value;audio.pause(value);if(!value)leaveArmedUntil=0;sceneKey='';}
+function setPaused(value:boolean){if(!remake)return;remake.paused=value;remakeDirty=true;audio.pause(value);if(!value)leaveArmedUntil=0;sceneKey='';}
 function askLeave(){if(performance.now()<leaveArmedUntil){goMenu();return;}setPaused(true);leaveArmedUntil=performance.now()+3000;sceneKey='';}
 function goMenu(){transition('menu');}
 function openTheater(){transition('theater');}
 function showError(cause:unknown){loading.hidden=true;busy=false;element('error-text').textContent=cause instanceof Error?cause.message:String(cause);error.hidden=false;}
 async function openChapter(next:number){
  if(busy)return;chapter=next;selection=0;failedChapter=null;error.hidden=true;
- if(publicMode){transition('menu');return;}
  busy=true;loading.hidden=false;loading.textContent='* LOADING CHAPTER '+next+'...';const token=sceneWork.begin();
  try{await assets.preload(next);if(!sceneWork.current(token))return;transition('menu');}
  catch(e){if(sceneWork.current(token)){failedChapter=next;showError(e);}}
@@ -106,7 +105,7 @@ function renderRemakeFrame(){
  if(!remake)return;remakeCtx.imageSmoothingEnabled=false;remakeCtx.setTransform(1,0,0,1,0,0);remakeCtx.fillStyle='#000';remakeCtx.fillRect(0,0,640,480);
  if(remake instanceof EngineBattle&&remake.id==='ch1-25'&&remake.ending!=='defeat')remakeView?.background();
  // A room with a smaller view (the failure screen's 320x240) fills the screen, scaled up.
- const scale=640/remake.rt.view.width;remakeCtx.setTransform(scale,0,0,scale,0,0);remake.rt.draw();remakeCtx.setTransform(1,0,0,1,0,0);
+ const scale=640/remake.rt.view.width;remakeCtx.setTransform(scale,0,0,scale,0,0);remake.rt.draw();remakeCtx.setTransform(1,0,0,1,0,0);remakeDirty=true;
 }
 /** Routes a battle's sound to the page's audio. A battle on its chapter's own code starts its music itself, several
  * tracks at a time, until the shared game over takes over. */
@@ -120,7 +119,7 @@ async function launchRemake(record:EncounterRecord,loadout:Loadout){
  if(busy)return;busy=true;error.hidden=true;loading.hidden=false;loading.textContent='* CONNECTING '+record.name.toUpperCase()+'...';const token=sceneWork.begin();
  const pattern=Number(element<HTMLSelectElement>('attack-select').value)||0;
  remakeLoad=token;
- try{const remakeAssets=remakeCache.get(record.chapter)??await loadRemakeAssets(record.chapter);if(!sceneWork.current(token))return;remakeCache.set(record.chapter,remakeAssets);await audio.prepareEffects(remakeAssets.sounds,token.signal);const neoHost=isNeoEncounter(record.id)?(await import('./remake/host/neo')).installNeoHost:undefined;
+ try{const remakeAssets=remakeCache.get(record.chapter)??await loadRemakeAssets(record.chapter);if(!sceneWork.current(token))return;remakeCache.set(record.chapter,remakeAssets);await audio.prepareEffectsDeferred(remakeAssets.sounds,token.signal);const neoHost=isNeoEncounter(record.id)?(await import('./remake/host/neo')).installNeoHost:undefined;
   // Load each chapter's boss registry (hand-ported) or compiled battle code only when entering one of its battles.
   const isSource=!!resolveSourceSetup(record.id);
   const chapterHost=isSource?undefined:record.chapter===4?(await import('./remake/host/chapter4-bosses')).installChapter4BossHost:record.chapter===3?(await import('./remake/host/chapter3-bosses')).installChapter3BossHost:record.chapter===2&&!isNeoEncounter(record.id)?(await import('./remake/host/chapter2-bosses')).installChapter2BossHost:undefined;const chapterCode=isSource?chapterCodes.get(record.chapter)??await loadChapterCode(record.chapter):undefined;if(chapterCode)chapterCodes.set(record.chapter,chapterCode);if(!sceneWork.current(token))return;closeBattle();if(chapterCode)audio.stop();else audio.play(encounter.music);setSourceText(remakeAssets.text);publicLoadout=structuredClone(loadout);
@@ -309,9 +308,12 @@ function step(){
 }
 function drawRemake(){
  if(!remake)return;
+ const animatedVictory=!!(victory&&remake.outcome==='victory');
+ if(!remakeDirty&&!animatedVictory&&!remake.paused)return;
+ remakeDirty=false;
   ctx.drawImage(remakeCanvas,0,0);if(!(remake instanceof EngineBattle)&&!remake.usesEngineHud){assets.text(ctx,'JEVIL / ATTACK PRACTICE',320,12,1,'#b899ff','center');assets.text(ctx,JEVIL_PATTERNS[remake.pattern].name.toUpperCase(),320,306,1,'#c5bed2','center');
    const g=remake.rt.globals;for(let i=0;i<3;i++){const x=25+i*205;assets.text(ctx,['KRIS','SUSIE','RALSEI'][i],x,359,1,['#69bcff','#f68bd6','#82e4a3'][i]);assets.text(ctx,`HP ${Math.max(0,g.hp[i+1])} / ${g.maxhp[i+1]}`,x,385,1);assets.text(ctx,`DF ${g.battledf[i]}`,x,410,1,'#a7a0b5');}assets.text(ctx,`TP ${Math.floor(g.tension)}%`,320,442,1,'#ffb05e','center');
-  }else if(!(remake instanceof EngineBattle)){assets.text(ctx,`${remake.name.toUpperCase()} / ${remake.patternName.toUpperCase()}`,320,12,1,'#b899ff','center');}if(victory&&remake.outcome==='victory')victory.draw(ctx,assets,performance.now(),reducedMotion());
+  }else if(!(remake instanceof EngineBattle)){assets.text(ctx,`${remake.name.toUpperCase()} / ${remake.patternName.toUpperCase()}`,320,12,1,'#b899ff','center');}if(animatedVictory)victory!.draw(ctx,assets,performance.now(),reducedMotion());
   if(remake.paused){
    ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(0,0,640,480);assets.text(ctx,'PAUSED',320,150,3,'#ffff00','center');
    assets.text(ctx,'Z, ENTER, P, ESC OR CLICK: CONTINUE',320,250,1,'#ffffff','center');
@@ -392,7 +394,6 @@ async function initialize(){
   const [catalogJson,ids]=await Promise.all([fetch(assetUrl('/generated/equipment.json')).then(r=>r.ok?r.json() as Promise<EquipmentCatalog>:null).catch(()=>null),publicMode?Promise.resolve(new Set<string>()):fetchNativeProfiles()]);
   equipment=catalogJson;nativeIds=ids;
   if(!equipment?.chapters[1])throw Error('Equipment could not load. Please retry.');
-  if(publicMode)await Promise.all([2,3,4,5].map(chapter=>assets.preload(chapter)));
   if(equipment&&!prep){const source=equipment;prep=new PreparationPanel(source,assets,storage,(record,loadout)=>!publicMode&&!publicPractice&&nativeIds.has(record.id)?launchNative(record,loadoutIni(loadout,source.chapters[record.chapter])):launchRemake(record,loadout),()=>{input.clear();if(native)setTimeout(()=>native?.focus());});}
   if(!leaderboard){leaderboardApi=new LeaderboardApi(null,fetch,storage,loadLeaderboardConfig);leaderboard=new LeaderboardPanel(leaderboardApi,catalog,equipment,n=>{input.clear();void openChapter(n);},storage,playerProfile);chat=new ChatPanel(leaderboardApi,playerProfile);}
   routePicker??=new RoutePicker();
@@ -400,6 +401,7 @@ async function initialize(){
   if(!publicMode)await Promise.all(['bg','console','tvglow','vessel_d_0'].map(n=>assets.loadImage('/device-room/'+n+'.png').catch(()=>null)));
   theaterView=new TheaterView(assets);await Promise.all(theaterView.urls().map(u=>assets.loadImage(u).catch(()=>null)));
   renderer=new Renderer(ctx,assets,publicMode);bossDeck=new BossDeck(assets,record=>{input.clear();leaderboard?.open(record.id);},focusPractice);audio=new AudioManager(prefs.muted,assets.manifest.music);if(publicMode){document.querySelector('.brand .dim')!.textContent='/ DEMO';dialog.querySelector('p')!.textContent='DELTARUNE browser boss battles, with a theater intro and equipment preparation.';}updatePreferences();loading.hidden=true;scenes.start();updateControls();if(!raf)raf=requestAnimationFrame(loop);
+  if(publicMode)void Promise.all([2,3,4,5].map(ch=>assets.preload(ch).catch(()=>{})));
  }catch(e){showError(e);}
 }
 // Development builds only (removed from the site): browser tests reach a battle's end without playing it through.

@@ -16,3 +16,12 @@ for(const [chapter,id,name] of BATTLES)test(`${name} (${id}) launches from the d
  await page.locator('#screen').screenshot({path:`test-results/source-${id}.png`});
  await page.keyboard.press('p');await expect(page.locator('#status')).toContainText('paused');await expect(page.locator('#error')).toBeHidden();expect(errors).toEqual([]);
 });
+test('Orange & Green (ch5-221) Orange uppercut draws obj_glove_manager without crashing',async({page})=>{
+ test.setTimeout(120000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/?demo=1&seed=5');for(const label of ['DELTARUNE remote','Connect DELTARUNE','Connect device'])await page.getByRole('button',{name:label,exact:true}).click();
+ await page.getByRole('button',{name:'Chapter 5',exact:true}).click();await page.locator('#boss-select').selectOption('ch5-221');
+ await page.locator('#attack-select').selectOption({label:'Orange uppercut'});await page.locator('#practice').click();
+ await page.getByRole('button',{name:'START PRACTICE',exact:true}).click();await expect(page.locator('#status')).toContainText('Orange uppercut / PRACTICE',{timeout:40000});
+ const state=await page.evaluate(()=>{const b=(window as any).__underrune.inspect(),rt=b.rt,g=rt.globals;let sawGlove=false;for(let f=0;f<240;f++){for(let c=1;c<4;c++)if(g.maxhp[c])g.hp[c]=g.maxhp[c];b.step();rt.draw();if(rt.instances.some((i:any)=>i.object.name==='obj_glove_manager'))sawGlove=true;}return {sawGlove,phase:b.phase};});
+ expect(state.sawGlove).toBe(true);await expect(page.locator('#error')).toBeHidden();expect(errors).toEqual([]);
+});

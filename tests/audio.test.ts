@@ -67,3 +67,25 @@ it('clears paused state on stop and empty menu playlists so source streams and e
  expect(voices).toHaveLength(1);
  tracks.dispose();audio.dispose();
 });
+it('prepareEffectsDeferred awaits core combat sounds first, survives stop(), and cancels stale streams on bank switch',async()=>{
+ const {audio,fetcher}=setup();
+ const bank:Record<string,{url:string;volume:number;pitch:number}>={snd_select:{url:'/sel.wav',volume:1,pitch:1}};
+ for(let i=0;i<65;i++)bank[`snd_clip_${i}`]={url:`/clip_${i}.wav`,volume:1,pitch:1};
+ await audio.prepareEffectsDeferred(bank);
+ // Launching a source battle calls audio.stop() right after prepareEffectsDeferred; background clips must keep loading.
+ audio.stop();
+ expect(audio.sourceEffect('snd_select')).toBeDefined();
+ await vi.waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(66));
+ expect(audio.sourceEffect('snd_clip_0')).toBeDefined();
+ // Switching chapters supersedes any in-flight background stream so old clips never overwrite new ones.
+ let releaseSlow!:()=>void;
+ const slowFetch=vi.fn((url:string,opts?:{signal?:AbortSignal})=>url.startsWith('/old_')?new Promise<Response>((resolve,reject)=>{opts?.signal?.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')));releaseSlow=()=>resolve(new Response(new Uint8Array([1])));}) : Promise.resolve(new Response(new Uint8Array([1]))));
+ vi.stubGlobal('fetch',slowFetch);
+ const oldBank:Record<string,{url:string;volume:number;pitch:number}>={snd_select:{url:'/sel.wav',volume:1,pitch:1}};
+ for(let i=0;i<65;i++)oldBank[`snd_shared_${i}`]={url:`/old_${i}.wav`,volume:1,pitch:1};
+ await audio.prepareEffectsDeferred(oldBank);
+ await audio.prepareEffects({snd_shared_0:{url:'/new_0.wav',volume:.4,pitch:1}});
+ releaseSlow?.();
+ expect(audio.sourceLevel('snd_shared_0')).toBe(.4);
+ audio.dispose();
+});

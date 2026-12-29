@@ -28,6 +28,10 @@ export class CanvasGraphics implements GmGraphics{
  readonly assets:DrawAssets;
  private tints=new Map<string,HTMLCanvasElement>();
  protected fogs=new Map<string,HTMLCanvasElement>();
+ protected freePages:number[]=[];
+ private fontHeights=new WeakMap<FontData,number>();
+ private bitmapGlyphs=new WeakMap<FontData,Map<number,{advance:number;offset:number;frame:FrameRef}>>();
+ private spriteFontMaps=new WeakMap<FontData,Map<number,number>>();
  /** Ordinary screen drawing keeps its existing fast Canvas path. Offscreen targets retain GPU RGBA bytes. */
  private composite:GlobalCompositeOperation='source-over';
  private writeAlpha=true;
@@ -701,18 +705,29 @@ export class CanvasGraphics implements GmGraphics{
   }
   ctx.save();ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.globalAlpha=alpha;ctx.fillStyle=css(color);ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.restore();
  }
+ protected allocPage(canvas:CanvasImageSource){const free=this.freePages.pop();if(free!==undefined){this.pages[free]=canvas;return free;}const page=this.pages.length;this.pages.push(canvas);return page;}
  surfaceSprite(id:number,name:string,left:number,top:number,width:number,height:number,originX:number,originY:number){
   this.flushSurface(id);
   const surface=this.surfaces.get(id);if(!surface)throw Error('Missing sprite surface');const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d')!.drawImage(surface,left,top,width,height,0,0,width,height);
-  const page=this.pages.length;this.pages.push(canvas);this.generatedPages.set(name,page);this.generated.set(name,{originX,originY,width,height,frames:[{page,sx:0,sy:0,sw:width,sh:height,tx:0,ty:0,tw:width,th:height}]});
+  const page=this.allocPage(canvas);this.generatedPages.set(name,page);this.generated.set(name,{originX,originY,width,height,frames:[{page,sx:0,sy:0,sw:width,sh:height,tx:0,ty:0,tw:width,th:height}]});
  }
  surfaceFree(id:number){this.surfaces.delete(id);this.surfacePixels.delete(id);this.dirtySurfaces.delete(id);this.gpuOpaque.delete(id);this.pendingTiles.delete(id);this.pendingCircles.delete(id);this.surfacePeriod.delete(id);this.clearedZero.delete(id);}
  screenSprite(name:string,width:number,height:number){
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d')!.drawImage(this.screen.canvas,0,0,width,height,0,0,width,height);
-  const page=this.pages.length;this.pages.push(canvas);this.generatedPages.set(name,page);this.generated.set(name,{originX:0,originY:0,width,height,frames:[{page,sx:0,sy:0,sw:width,sh:height,tx:0,ty:0,tw:width,th:height}]});
+  const page=this.allocPage(canvas);this.generatedPages.set(name,page);this.generated.set(name,{originX:0,originY:0,width,height,frames:[{page,sx:0,sy:0,sw:width,sh:height,tx:0,ty:0,tw:width,th:height}]});
  }
  spriteOffset(name:string,x:number,y:number){const sprite=this.assets.sprite(name);if(sprite)this.generated.set(name,{...sprite,originX:Math.trunc(x),originY:Math.trunc(y)});}
- spriteDelete(name:string){const page=this.generatedPages.get(name);if(page!==undefined){const canvas=this.pages[page] as HTMLCanvasElement;canvas.width=canvas.height=0;}this.generatedPages.delete(name);this.generated.delete(name);this.tints.clear();this.fogs.clear();}
+ spriteDelete(name:string){
+  const page=this.generatedPages.get(name);
+  if(page!==undefined){
+   const canvas=this.pages[page] as HTMLCanvasElement;canvas.width=canvas.height=0;
+   this.freePages.push(page);
+   const prefix=`${page}:`;
+   for(const k of this.tints.keys())if(k.startsWith(prefix))this.tints.delete(k);
+   for(const k of this.fogs.keys())if(k.startsWith(prefix))this.fogs.delete(k);
+  }
+  this.generatedPages.delete(name);this.generated.delete(name);
+ }
  private tinted(f:FrameRef,blend:number,bottom=blend){
   const key=`${f.page}:${f.sx},${f.sy}:${blend}:${bottom}`;let c=this.tints.get(key);if(c)return c;
   if(this.tints.size>4000)this.tints.clear();
@@ -848,41 +863,87 @@ export class CanvasGraphics implements GmGraphics{
   c.restore();
  }
  triangle(x1:number,y1:number,x2:number,y2:number,x3:number,y3:number,color:number,alpha:number,outline:boolean){if(!outline){this.triangleColor(x1,y1,x2,y2,x3,y3,color,color,color,alpha);return;}const ctx=this.targetContext;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha));ctx.beginPath();ctx.moveTo(x1-this.vx,y1-this.vy);ctx.lineTo(x2-this.vx,y2-this.vy);ctx.lineTo(x3-this.vx,y3-this.vy);ctx.closePath();ctx.strokeStyle=css(color);ctx.stroke();ctx.restore();}
+ private bitmapTable(font:Extract<FontData,{kind:'bitmap'}>){
+  let map=this.bitmapGlyphs.get(font);
+  if(!map){
+   map=new Map();
+   for(const [k,g] of Object.entries(font.glyphs))map.set(Number(k),{advance:g.shift,offset:g.offset,frame:{page:font.page,sx:font.sx+g.x,sy:font.sy+g.y,sw:g.w,sh:g.h,tx:0,ty:0,tw:g.w,th:g.h}});
+   this.bitmapGlyphs.set(font,map);
+  }
+  return map;
+ }
+ private spriteFontMap(font:Extract<FontData,{kind:'sprite'}>){
+  let map=this.spriteFontMaps.get(font);
+  if(!map){map=new Map();for(let i=0;i<font.map.length;i++)map.set(font.map.charCodeAt(i),i);this.spriteFontMaps.set(font,map);}
+  return map;
+ }
+ private lineStride(font:FontData){
+  if(font.kind==='sprite')return this.assets.sprite(font.sprite)?.height??0;
+  let stride=this.fontHeights.get(font);
+  if(stride===undefined){
+   stride=0;for(const g of Object.values(font.glyphs))if(g.h>stride)stride=g.h;
+   stride=stride||font.size;this.fontHeights.set(font,stride);
+  }
+  return stride;
+ }
+ private measureLine(font:FontData,line:string){
+  let total=0;
+  if(font.kind==='bitmap'){
+   const table=this.bitmapTable(font);
+   for(let i=0;i<line.length;i++)total+=table.get(line.charCodeAt(i))?.advance??0;
+   return total;
+  }
+  const s=this.assets.sprite(font.sprite);if(!s)return 0;
+  const map=this.spriteFontMap(font);
+  for(let i=0;i<line.length;i++){
+   const k=map.get(line.charCodeAt(i));if(k===undefined)continue;
+   const f=s.frames[k];if(!f)continue;
+   total+=(font.proportional?(f.tw||f.sw)+f.tx:s.width)+font.sep;
+  }
+  return total;
+ }
  /** string_width: the widest line in the font, in pixels. */
  textWidth(fontName:string,text:string){
   const font=this.assets.font(fontName);if(!font)return 0;
-  return Math.max(0,...text.split('\n').map(line=>[...line].reduce((n,ch)=>n+(this.glyph(font,ch.charCodeAt(0))?.advance??0),0)));
+  if(!text.includes('\n'))return this.measureLine(font,text);
+  let widest=0;for(const line of text.split('\n')){const w=this.measureLine(font,line);if(w>widest)widest=w;}
+  return widest;
  }
  /** string_height: the lines times the font's tallest glyph (the runner's line stride). */
  textHeight(fontName:string,text:string){
   const font=this.assets.font(fontName);if(!font)return 0;
-  const stride=font.kind==='bitmap'?Math.max(0,...Object.values(font.glyphs).map(g=>g.h))||font.size:(this.assets.sprite(font.sprite)?.height??0);
-  return text.split('\n').length*stride;
+  let lines=1;for(let i=0;i<text.length;i++)if(text.charCodeAt(i)===10)lines++;
+  return lines*this.lineStride(font);
  }
  text(x:number,y:number,text:string,style:TextStyle){
-  const font=this.assets.font(style.font);if(!font||style.alpha<=0)return;
-  const lines=text.split('\n');
-  const glyphs=(line:string)=>[...line].map(ch=>this.glyph(font,ch.charCodeAt(0)));
-  const width=(line:string)=>glyphs(line).reduce((n,g)=>n+(g?g.advance:0),0);
-  const lineHeight=this.textHeight(style.font,'M');
+  const font=this.assets.font(style.font);if(!font||style.alpha<=0||!text)return;
+  const lines=text.includes('\n')?text.split('\n'):[text];
+  const lineHeight=this.lineStride(font),color=style.color,bottom=style.colorBottom??color;
+  const table=font.kind==='bitmap'?this.bitmapTable(font):null;
+  const sprite=font.kind==='sprite'?this.assets.sprite(font.sprite):undefined;
+  const smap=font.kind==='sprite'?this.spriteFontMap(font):null;
+  if(font.kind==='sprite'&&!sprite)return;
   this.place(x,y,style.xscale,style.yscale,style.angle,style.alpha);
   let cy=style.valign===1?-lines.length*lineHeight/2:style.valign===2?-lines.length*lineHeight:0;
-  for(const line of lines){
-   let cx=style.halign===1?-width(line)/2:style.halign===2?-width(line):0;
-   for(const g of glyphs(line)){if(g){g.draw(cx,cy,style.color,style.colorBottom??style.color);cx+=g.advance;}}
+  for(let li=0;li<lines.length;li++){
+   const line=lines[li];
+   let cx=style.halign===0?0:style.halign===1?-this.measureLine(font,line)/2:-this.measureLine(font,line);
+   if(table){
+    for(let i=0;i<line.length;i++){
+     const g=table.get(line.charCodeAt(i));if(!g)continue;
+     this.blit(g.frame,cx+g.offset,cy,color,bottom);cx+=g.advance;
+    }
+   }else{
+    const sf=font as Extract<FontData,{kind:'sprite'}>;
+    for(let i=0;i<line.length;i++){
+     const k=smap!.get(line.charCodeAt(i));if(k===undefined)continue;
+     const f=sprite!.frames[k];if(!f)continue;
+     this.blit(f,sf.proportional?cx-f.tx:cx,cy,color,bottom);
+     cx+=(sf.proportional?(f.tw||f.sw)+f.tx:sprite!.width)+sf.sep;
+    }
+   }
    cy+=lineHeight;
   }
   this.targetContext.restore();
- }
- private glyph(font:FontData,code:number):{advance:number;draw:(x:number,y:number,color:number,bottom:number)=>void}|null{
-  if(font.kind==='bitmap'){
-   const g=font.glyphs[code];if(!g)return null;
-   const f:FrameRef={page:font.page,sx:font.sx+g.x,sy:font.sy+g.y,sw:g.w,sh:g.h,tx:0,ty:0,tw:g.w,th:g.h};
-   return {advance:g.shift,draw:(x,y,color,bottom)=>this.blit(f,x+g.offset,y,color,bottom)};
-  }
-  const k=font.map.indexOf(String.fromCharCode(code));const s=this.assets.sprite(font.sprite);if(k<0||!s)return null;
-  const f=s.frames[k];if(!f)return null;
-  const advance=(font.proportional?(f.tw||f.sw)+f.tx:s.width)+font.sep;
-  return {advance,draw:(x,y,color,bottom)=>this.blit(f,font.proportional?x-f.tx:x,y,color,bottom)};
  }
 }

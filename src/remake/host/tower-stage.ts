@@ -17,7 +17,7 @@ void main(){
   float at=rotation+(u>0.?0.:-.5),t=u>0.?-1./texel:1./texel;
   c=over(look(at+t*2.,y),look(at,y));c=over(c,look(at+t,y));c=over(c,look(at+t*2.,y));c=over(c,look(at+t*4.,y));c=tint*over(c,look(at+t*6.,y));
  }
- float fade=floor(pow(abs(u),3.)/2.*10.)/10.;
+ float fade=floor(abs(u)*u*u*5.)*.1;
  c.rgb=mix(c.rgb,rim,fade);
  if(face<.5)c.rgb*=mix(fade*2.,1.,abs(u));
  gl_FragColor=c;
@@ -27,7 +27,8 @@ export interface StripQuad{left:number;top:number;width:number;height:number;x:n
 
 export class TowerStage{
  readonly canvas=document.createElement('canvas');
- private gl:WebGLRenderingContext;private program:WebGLProgram;private textures=new Map<number,WebGLTexture>();private places=new Map<string,WebGLUniformLocation|null>();
+ private gl:WebGLRenderingContext;private program:WebGLProgram;private textures=new Map<number,WebGLTexture>();private places=new Map<string,WebGLUniformLocation|null>();private verts=new Float32Array(16);
+ private scaleY=1;private lastUniformKey='';
  constructor(){
   const gl=this.canvas.getContext('webgl',{premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});if(!gl)throw Error('This battle needs WebGL, which the browser does not provide.');
   this.gl=gl;const program=gl.createProgram()!;
@@ -41,9 +42,10 @@ export class TowerStage{
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
  }
  private place(name:string){if(!this.places.has(name))this.places.set(name,this.gl.getUniformLocation(this.program,name));return this.places.get(name)!;}
- begin(width:number,height:number){
-  const gl=this.gl;if(this.canvas.width!==width||this.canvas.height!==height){this.canvas.width=width;this.canvas.height=height;}
-  gl.viewport(0,0,width,height);gl.uniform2f(this.place('size'),width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+ begin(width:number,height:number,halfY=false){
+  const h=halfY?Math.ceil(height/2):height;this.scaleY=halfY?0.5:1;this.lastUniformKey='';
+  const gl=this.gl;if(this.canvas.width!==width||this.canvas.height!==h){this.canvas.width=width;this.canvas.height=h;}
+  gl.viewport(0,0,width,h);gl.uniform2f(this.place('size'),width,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
  }
  /** Forgets a strip whose surface was redrawn or freed. */
  forget(id:number){const t=this.textures.get(id);if(t){this.gl.deleteTexture(t);this.textures.delete(id);}}
@@ -56,9 +58,15 @@ export class TowerStage{
    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]] as const)gl.texParameteri(gl.TEXTURE_2D,k,v);
   }
   const one=(name:string,fallback:number)=>u[name]?.[0]??fallback;
-  gl.uniform1f(this.place('rotation'),one('rotation',0));gl.uniform1f(this.place('height'),one('height',0));gl.uniform1f(this.place('wrap'),one('scale',1));gl.uniform1f(this.place('face'),one('face',1));gl.uniform1f(this.place('texel'),one('texel',strip.width));
-  const [r=0,g=0,b=0]=u.blendCol??[];gl.uniform3f(this.place('rim'),r,g,b);gl.uniform4f(this.place('tint'),(blend&255)/255,((blend>>8)&255)/255,((blend>>16)&255)/255,alpha);
-  const x2=q.x+q.width*q.xscale,y2=q.y+q.height*q.yscale,u1=q.left/strip.width,u2=(q.left+q.width)/strip.width,v1=q.top/strip.height,v2=(q.top+q.height)/strip.height;
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([q.x,q.y,u1,v1,x2,q.y,u2,v1,q.x,y2,u1,v2,x2,y2,u2,v2]),gl.STREAM_DRAW);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  const rot=one('rotation',0),ht=one('height',0),wrap=one('scale',1),face=one('face',1),texel=one('texel',strip.width),[r=0,g=0,b=0]=u.blendCol??[];
+  const uKey=`${rot}|${ht}|${wrap}|${face}|${texel}|${r},${g},${b}|${blend}|${alpha}`;
+  if(uKey!==this.lastUniformKey){
+   this.lastUniformKey=uKey;
+   gl.uniform1f(this.place('rotation'),rot);gl.uniform1f(this.place('height'),ht);gl.uniform1f(this.place('wrap'),wrap);gl.uniform1f(this.place('face'),face);gl.uniform1f(this.place('texel'),texel);
+   gl.uniform3f(this.place('rim'),r,g,b);gl.uniform4f(this.place('tint'),(blend&255)/255,((blend>>8)&255)/255,((blend>>16)&255)/255,alpha);
+  }
+  const sy=this.scaleY,y1=q.y*sy,y2=(q.y+q.height*q.yscale)*sy,x2=q.x+q.width*q.xscale,u1=q.left/strip.width,u2=(q.left+q.width)/strip.width,v1=q.top/strip.height,v2=(q.top+q.height)/strip.height,v=this.verts;
+  v[0]=q.x;v[1]=y1;v[2]=u1;v[3]=v1;v[4]=x2;v[5]=y1;v[6]=u2;v[7]=v1;v[8]=q.x;v[9]=y2;v[10]=u1;v[11]=v2;v[12]=x2;v[13]=y2;v[14]=u2;v[15]=v2;
+  gl.bufferData(gl.ARRAY_BUFFER,v,gl.STREAM_DRAW);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
  }
 }

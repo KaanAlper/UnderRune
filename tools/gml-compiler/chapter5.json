@@ -60,7 +60,8 @@
   "obj_initializer2",
   "obj_mainchara_dash",
   "obj_shop",
-  "obj_tm_quizzler"
+  "obj_tm_quizzler",
+  "obj_lutshader"
  ],
  "cutPatterns": [
   "enemy\\d*$",

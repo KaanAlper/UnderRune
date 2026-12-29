@@ -2,6 +2,7 @@ import {it,expect} from 'vitest';
 import {GmRuntime} from '../src/remake/gm/runtime';
 import {spriteBank} from '../src/remake/gm/sprites';
 import {CanvasGraphics} from '../src/remake/host/canvas';
+import {SourceGraphics} from '../src/remake/host/source-graphics';
 import {C,type GmGraphics} from '../src/remake/gm/graphics';
 const bank=spriteBank({atLeast2022_1:false,optionsInfo:0,sprites:[]});
 it('forwards a source warning line with the current draw color and alpha',()=>{
@@ -22,4 +23,25 @@ it('forwards fog sprites to a silhouette backend and rejects a multiply-only bac
  const rt=new GmRuntime(bank),calls:unknown[][]=[];rt.gfx={spriteFog:(...args:unknown[])=>calls.push(args)} as unknown as GmGraphics;
  rt.drawSpriteFog('spr_clubs_idle',2,400,120,2,2,0,0xffffff,.2);expect(calls).toEqual([['spr_clubs_idle',2,400,120,2,2,0,0xffffff,.2]]);
  rt.gfx={} as GmGraphics;expect(()=>rt.drawSpriteFog('spr_clubs_idle',0,0,0)).toThrow('fog');
+});
+it('SourceGraphics cuts subtractive cutouts on surfaces even at alpha 0 without throwing',()=>{
+ const ops:string[]=[];
+ const fakeCtx=()=>({canvas:{width:64,height:64},globalCompositeOperation:'source-over',globalAlpha:1,fillStyle:'',imageSmoothingEnabled:false,save(){},restore(){},setTransform(){},clearRect(){},fillRect(){},beginPath(){},arc(){},fill(){ops.push(this.globalCompositeOperation+':'+this.globalAlpha);}});
+ const origDoc=globalThis.document;
+ (globalThis as any).document={createElement:()=>{const ctx=fakeCtx();return {width:0,height:0,getContext:()=>ctx};}};
+ try{
+  const g=new SourceGraphics(fakeCtx() as unknown as CanvasRenderingContext2D,{pages:[],sprite:()=>undefined,font:()=>undefined},{x:0,y:0});
+  g.surfaceCreate(1,64,64);g.surfaceTarget(1);g.surfaceClear(0,0);
+  g.circle(32,32,20,C.gray,0,false);
+  g.blendMode('subtract');
+  expect(()=>g.circle(32,32,16,C.gray,0,false)).not.toThrow();
+  expect(ops).toEqual(['source-over:0','destination-out:0']);
+ }finally{(globalThis as any).document=origDoc;}
+});
+it('SourceGraphics maps screen bm_subtract rectangles to GPU multiply with inverted colour',()=>{
+ const calls:unknown[][]=[];
+ const c={canvas:{width:640,height:480},globalCompositeOperation:'source-over',globalAlpha:1,fillStyle:'',save(){},restore(){},fillRect(x:number,y:number,w:number,h:number){calls.push([this.globalCompositeOperation,this.fillStyle,this.globalAlpha,x,y,w,h]);}};
+ const g=new SourceGraphics(c as unknown as CanvasRenderingContext2D,{pages:[],sprite:()=>undefined,font:()=>undefined},{x:10,y:20});
+ g.blendMode('subtract');g.rect(10,20,649,499,0x808080,1,false);
+ expect(calls).toEqual([['multiply','rgb(127,127,127)',1,0,0,640,480]]);
 });
