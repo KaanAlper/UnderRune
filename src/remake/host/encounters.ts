@@ -48,9 +48,22 @@ const playable:readonly SourceEncounter[]=[
  // First weather duo fight; original introduction, choices and the 99-TV ending are accepted.
  {id:'ch3-113',chapter:3,name:'Lanino & Elnina',party:[1,2,3],hp:8880,attack:12,defense:0,music:'battle',practice:true},
  {id:'ch4-160',chapter:4,name:'Hammer of Justice',party:[2],hp:1350,attack:14,defense:0,music:'ch4_extra_boss',practice:true},
+ // Chapter 4's own compiled battle code (source-battle.ts).
+ {id:'ch4-174',chapter:4,name:'Jackenstein',party:[1,2,3],hp:1350,attack:14,defense:0,music:'pumpkin_boss',practice:true},
+ {id:'ch4-175',chapter:4,name:'Titan',party:[1,2,3],hp:21000,attack:18,defense:0,music:'titan_battle',practice:true},
+ {id:'ch4-177',chapter:4,name:'Titan Spawn',party:[1,2,3],hp:3000,attack:18,defense:0,music:'titan_spawn',practice:true},
+ {id:'ch4-178',chapter:4,name:'Lanino & Elnina',party:[1,2,3],hp:4440,attack:16,defense:0,music:'battle',practice:true,storyFlags:{35:1,37:1,38:1,61:1}},
+ {id:'ch4-183',chapter:4,name:'HolywaterCooler',party:[1,2,3],hp:1740,attack:14,defense:0,music:'ch4_battle',practice:true},
  // Chapter 5's own compiled battle code (source-battle.ts).
+ {id:'ch5-206',chapter:5,name:'Netskie',party:[1,2,3],hp:1545,attack:16,defense:0,music:'rakuichi_buster_wip',practice:true},
+ {id:'ch5-207',chapter:5,name:'Terakota',party:[1,2,3],hp:1545,attack:16,defense:0,music:'rakuichi_buster_wip',practice:true},
+ {id:'ch5-220',chapter:5,name:'Aqua',party:[1],hp:3060,attack:16,defense:0,music:'miniboss_new_section_idea_wip',practice:true},
+ {id:'ch5-221',chapter:5,name:'Orange & Green',party:[1,2,3],hp:2060,attack:16,defense:0,music:'miniboss_new_section_idea_wip',practice:true},
+ {id:'ch5-222',chapter:5,name:'Blue & Yellow',party:[1,2,3],hp:2060,attack:16,defense:0,music:'miniboss_new_section_idea_wip',practice:true},
+ {id:'ch5-223',chapter:5,name:'Seth & Aqua',party:[1,2,3],hp:3600,attack:16,defense:0,music:'miniboss_new_section_idea_wip',practice:true},
  {id:'ch5-224',chapter:5,name:'Pink',party:[1,2,3],hp:7000,attack:16,defense:0,music:'pink',practice:true},
  {id:'ch5-225',chapter:5,name:'Flowery',party:[1,2,3],hp:7000,attack:16,defense:0,music:'Flowerman_Arrangement',practice:true},
+ {id:'ch5-229',chapter:5,name:'Netskie',party:[1,2,3],hp:1545,attack:16,defense:0,music:'rakuichi_buster_wip',practice:true},
 ];
 /** Route variants share their parent's card; readiness does not add a duplicate menu encounter. */
 const variants:readonly SourceEncounter[]=[

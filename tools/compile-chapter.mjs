@@ -144,10 +144,11 @@ const findParameters=n=>{if(!n||typeof n!=='object')return;if(Array.isArray(n)){
   look(fn[1].body);if(at.size&&fn[0])spriteParameters.set(fn[0],at);}
  for(const v of Object.values(n))if(v&&typeof v==='object')findParameters(v);};
 units.forEach(findParameters);for(const name of usedScripts)if(!cut.has(name))findParameters([scripts.get(name).node]);
-/** Variables whose values become sprites elsewhere (sprite_index = flowers[n]). */
+/** Variables whose values become sprites elsewhere (sprite_index = flowers[n], or draw_sprite_ext(head, ...)). */
 const spriteSources=new Set();
 const findSources=n=>{if(!n||typeof n!=='object')return;if(Array.isArray(n)){n.forEach(findSources);return;}
  if(n.k==='assign'&&n.left.name==='sprite_index'){let r=n.right;while(r?.k==='idx')r=r.o;if(r!==n.right&&r?.name)spriteSources.add(r.name);}
+ if(n.k==='call'&&/^(draw_sprite|sprite_get_)/.test(n.f.name??'')){let r=n.args[0];while(r?.k==='idx')r=r.o;if(r?.k==='id'&&r.name&&r.name.length>2&&!assets.has(r.name))spriteSources.add(r.name);}
  for(const v of Object.values(n))if(v&&typeof v==='object')findSources(v);};
 units.forEach(findSources);
 const collect=(n,like)=>{if(!n||typeof n!=='object')return;if(Array.isArray(n)){for(const x of n)collect(x,like);return;}
@@ -159,7 +160,7 @@ const collect=(n,like)=>{if(!n||typeof n!=='object')return;if(Array.isArray(n)){
  }
  if(n.k==='assign'){let r=n.left;while(r.k==='idx')r=r.o;collect(n.right,r.name??'');collect(n.left,false);return;}
  if(n.k==='var'){for(const v of n.list)collect(v.value,v.name);return;}
- if(n.k==='call'){const name=n.f.name??'';collect(n.f,false);if(name==='choose'){collect(n.args,like);return;}n.args.forEach((a,i)=>{if(spriteParameters.get(name)?.has(i))collect(a,'sprite');});for(const a of n.args)collect(a,/instance_create|make_colou?r|set_colou?r/.test(name)?false:/marker|anim|actor/i.test(name)?'sprite':name);return;}
+ if(n.k==='call'){const name=n.f.name??'';collect(n.f,false);if(name==='choose'){collect(n.args,like);return;}const indirect=name==='c_customfunc'?1:name==='scr_script_delayed'?2:0;if(indirect&&n.args[0]?.k==='id'&&soundLike.test(n.args[0].name)&&n.args[indirect]?.k==='lit'&&Number.isInteger(n.args[indirect].v)&&index.sounds[n.args[indirect].v])numberedSounds.add(index.sounds[n.args[indirect].v]);n.args.forEach((a,i)=>{if(spriteParameters.get(name)?.has(i))collect(a,'sprite');});for(const a of n.args)collect(a,/instance_create|make_colou?r|set_colou?r/.test(name)?false:/marker|anim|actor/i.test(name)?'sprite':name);return;}
  if(n.k==='bin'&&/^(==|!=|<|>|<=|>=|&&|\|\|)$/.test(n.op)){collect(n.a,n.b.name??false);collect(n.b,n.a.name??false);return;}
  for(const v of Object.values(n))if(v&&typeof v==='object')collect(v,['array','cond','struct','bin','un'].includes(n.k)&&like);};
 units.forEach(u=>collect(u,false));
@@ -174,7 +175,7 @@ export const objects=${JSON.stringify(table)};
 export const engine=${JSON.stringify([...env.calls.keys()].sort())};
 export const usedSprites=${JSON.stringify([...new Set([...env.used].filter(n=>assets.get(n)==='sprite').concat([...numbered]))].sort())};
 export const music=${JSON.stringify(music)};
-export const usedSounds=${JSON.stringify([...numberedSounds].sort())};
+export const usedSounds=${JSON.stringify([...new Set([...env.used].filter(n=>assets.get(n)==='sound').concat([...numberedSounds]))].sort())};
 export const tilesets=${JSON.stringify(scene.tilesets)};
 export const curves=${JSON.stringify(scene.curves)};
 export const cutScripts=${JSON.stringify(missingScripts)};

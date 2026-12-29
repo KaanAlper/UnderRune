@@ -8,7 +8,7 @@ A DELTARUNE fan project with a theater intro, a boss card deck, party preparatio
 
 ## Public demo
 
-Press **PLAY**, choose the DELTARUNE remote, connect through the TV, and select Chapter 1. Browse the cards with left/right or swipe, or use Find a boss. All eight Chapter 1 encounters are playable. Chapter 2 includes Tasque Manager, Werewerewire, Mauswheel, normal Spamton, normal-route Spamton NEO, Rouxls and the Dojo rematches. Rouxls uses Kris and Ralsei, a house-building board and the default laser-head/stomping-feet Thrash Machine. Other machine part presets are not selectable. The Roaring Knight is available in Chapter 3, Hammer of Justice in Chapter 4, and Pink and Flowery in Chapter 5. Choose Prepare party, equip weapons and armor, pack your bag, then choose START BATTLE. Characters appear on the left and the bottom menu offers FIGHT, ACT/MAGIC, ITEM, SPARE and DEFEND. Enemy turns return to the command menu. Prepared usable items can be consumed in battle. PRACTICE is a separate Jevil launch for a selected pattern. Other encounters have equipment previews with launch disabled.
+Press **PLAY**, choose the DELTARUNE remote, connect through the TV, and select Chapter 1. Browse the cards with left/right or swipe, or use Find a boss. All eight Chapter 1 encounters are playable. Chapter 2 includes Tasque Manager, Werewerewire, Mauswheel, normal Spamton, normal-route Spamton NEO, Rouxls and the Dojo rematches. Rouxls uses Kris and Ralsei, a house-building board and the default laser-head/stomping-feet Thrash Machine. Other machine part presets are not selectable. The Roaring Knight and Lanino & Elnina are available in Chapter 3, all six Chapter 4 encounters (Hammer of Justice, Jackenstein, Titan, Titan Spawn, Lanino & Elnina Dojo rematch and HolywaterCooler) in Chapter 4, and all nine Chapter 5 encounters (Netskie, Terakota, Aqua, Orange & Green, Blue & Yellow, Seth & Aqua, Pink, Flowery and Netskie's Foxhunt ambush) in Chapter 5. Choose Prepare party, equip weapons and armor, pack your bag, then choose START BATTLE. Characters appear on the left and the bottom menu offers FIGHT, ACT/MAGIC, ITEM, SPARE and DEFEND. Enemy turns return to the command menu. Prepared usable items can be consumed in battle. PRACTICE is a separate Jevil launch for a selected pattern. Other encounters have equipment previews with launch disabled.
 
 `npm run build:pages` builds the public app under `dist-pages/play/` and the landing page at `dist-pages/index.html`, using an explicit asset allowlist. Deploy this output over the existing `gh-pages` branch while preserving its `clips/` directory. Local previews can enter public mode with `?demo=1`.
 
@@ -43,7 +43,7 @@ The first `setup:native` run downloads and builds Butterscotch with a project-lo
 
 On Linux, `npm install` followed by `npm run prepare:linux` does the extraction and asset builds (Steam's usual folder, or `DELTARUNE_DIR`); the native runtime and its recordings remain Windows-only.
 
-Chapter 5's battles run on the chapter's own battle code: `tools/compile-chapter.mjs` compiles it from your installation into `public/generated/remake/ch5/battle.js`, which stays out of the repository like the sprites.
+Chapters 4 and 5's compiled battles run on each chapter's own battle code: `tools/compile-chapter.mjs` compiles it from your installation into `public/generated/remake/ch<N>/battle.js`, which stays out of the repository like the sprites (Chapter 4's Hammer of Justice keeps its hand-ported engine).
 
 ## Controls
 

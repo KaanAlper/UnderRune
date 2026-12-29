@@ -117,8 +117,7 @@ export function rectangleMeets(bank:SpriteBank,i:Collidable,x1:number,y1:number,
  return false;
 }
 /** collision_line against one instance, as the reference does it: the segment against the box (nudged inside on its
- * right and bottom), clipped to the box's sides, then its height checked. Lines against precise masks are not ported
- * (none of the ported battles asks for one). */
+ * right and bottom), clipped to the box's sides, then its height checked (and pixel mask sampled when precise). */
 export function lineMeets(bank:SpriteBank,i:Collidable,x1:number,y1:number,x2:number,y2:number,usePrecise:boolean){
  if(bank.collisionCompat){x1=bankersRound(x1);y1=bankersRound(y1);x2=bankersRound(x2);y2=bankersRound(y2);}
  const b=bbox(bank,i),s=collisionSprite(bank,i);if(!b||!s)return false;
@@ -136,7 +135,16 @@ export function lineMeets(bank:SpriteBank,i:Collidable,x1:number,y1:number,x2:nu
  }
  if(b.top>Math.max(yl,yr)||Math.min(yl,yr)>=b.bottom)return false;
  if(!usePrecise||!precise(s))return true;
- throw Error('collision_line against a precise mask is not ported');
+ let enter=0,exit=1;const sdx=x2-x1,sdy=y2-y1,p=[-sdx,sdx,-sdy,sdy],q=[x1-b.left,b.right-eps-x1,y1-b.top,b.bottom-eps-y1];
+ for(let k=0;k<4;k++){
+  if(Math.abs(p[k])<1e-9){if(q[k]<0)return false;continue;}
+  const t=q[k]/p[k];if(p[k]<0){if(t>enter)enter=t;}else if(t<exit)exit=t;
+  if(enter>exit)return false;
+ }
+ const ax=x1+sdx*enter,ay=y1+sdy*enter,bx=x1+sdx*exit,by=y1+sdy*exit;
+ const steps=Math.max(1,Math.ceil(Math.max(Math.abs(bx-ax),Math.abs(by-ay))*2));
+ for(let k=0;k<=steps;k++){const t=k/steps;if(pointIn(s,i,ax+(bx-ax)*t,ay+(by-ay)*t))return true;}
+ return false;
 }
 /** Collision_segmentVsAARectClip: whether the segment crosses the rectangle (Liang-Barsky). */
 function segmentMeetsRect(x1:number,y1:number,x2:number,y2:number,rx1:number,ry1:number,rx2:number,ry2:number){

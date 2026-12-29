@@ -125,7 +125,7 @@ for(const [,prefix] of text.matchAll(/[`']((?:snd|motor)_[A-Za-z0-9_]+)(?:\$\{|'
 if(compiledInfo)for(const n of compiledInfo.usedSounds)soundNames.add(n);
 await fs.mkdir(path.join(out,'sounds'),{recursive:true});
 for(const sound of parseSounds(data,soundNames)){
- if(!/^(?:snd_|motor_|cyber_battle_backing)[A-Za-z0-9_]*$/.test(sound.name)||sound.group<0||sound.volume<0||!Number.isFinite(sound.pitch))throw Error('Invalid sound metadata');
+ if(!/^[A-Za-z0-9_]+$/.test(sound.name)||sound.group<0||sound.volume<0||!Number.isFinite(sound.pitch))throw Error('Invalid sound metadata');
  if(sound.audio>=0&&!banks.has(sound.group))banks.set(sound.group,await fs.readFile(path.join(gameChapter,`audiogroup${sound.group}.dat`)));
  const sample=sound.audio===-1?await fs.readFile(path.join(gameChapter,sound.name+'.ogg')):embeddedAudio(banks.get(sound.group),sound.audio),format=sample.toString('ascii',0,4),extension=format==='RIFF'?'wav':format==='OggS'?'ogg':null;if(!extension)throw Error('Unsupported source audio: '+sound.name);
  const file=`sounds/${sound.name}.${extension}`;await fs.writeFile(path.join(out,file),sample);sounds[sound.name]={file,volume:sound.volume,pitch:sound.pitch};

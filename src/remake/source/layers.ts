@@ -65,6 +65,7 @@ export function createLayers(rt:GmRuntime,R:Language,tilesets:Readonly<Record<st
   tilemap_get_width:(_s,_o,m)=>map(m).width,tilemap_get_height:(_s,_o,m)=>map(m).height,tilemap_get_tileset:(_s,_o,m)=>map(m).tileset,tilemap_get_tile_width:(_s,_o,m)=>tilesets[map(m).tileset].tileWidth,
   tile_get_index:(_s,_o,v)=>num(v)&INDEX,tile_get_mirror:(_s,_o,v)=>!!(num(v)&MIRROR),tile_get_flip:(_s,_o,v)=>!!(num(v)&FLIP),tile_get_rotate:(_s,_o,v)=>!!(num(v)&TURN),
   draw_tile:(_s,_o,set,data,_frame,x,y)=>tile(set,num(data),num(x),num(y),0xffffff,rt.drawState.alpha),
+  draw_tilemap:(_s,_o,m,x,y)=>{const t=maps.get(num(m));if(!t)return;drawTiles(t,{...t.layer,x:num(x),y:num(y)});},
   ...Object.fromEntries(['destroy','get_alpha','get_angle','get_blend','get_index','get_speed','get_sprite','get_x','get_xscale','get_y','get_yscale'].map(n=>[`layer_sprite_${n}`,none(`layer_sprite_${n}`)])),
  };
  return {calls,

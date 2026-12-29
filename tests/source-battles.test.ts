@@ -10,41 +10,60 @@ import {deviceChoice} from '../src/remake/deltarune/battle-end';
 import {KEY} from '../src/remake/deltarune/keys';
 import type {ChapterCode} from '../src/remake/source/chapter';
 import {loadSprites} from './parity/reference';
-import {climbBot,dashBot,makeBot} from './support/source-bot';
+import {climbBot,dashBot,ghostHouseBot,makeBot,makeChapter4Bot,makeChapter5Bot} from './support/source-bot';
 import {createPracticeBattle,practicePatterns} from '../src/remake/host/practice';
 
-/** Pink and Flowery on Chapter 5's own compiled code. Needs the local build (npm run prepare:linux). */
+/** Chapter 5 battles on the chapter's own compiled code. Needs the local build (npm run prepare:linux). */
 const root=path.resolve('public/generated/remake/ch5'),ready=fs.existsSync(path.join(root,'battle.js'))&&fs.existsSync(path.join(root,'bundle.json'))&&fs.existsSync('extracted/chapter5_windows/sprites.json');
 const gear={id:0,name:'Default',description:'',attack:0,defense:0,magic:0,allowed:[1,2,3]},equipment:EquipmentSource={weapons:[gear],armors:[gear],items:[],bagCapacity:12};
 let code:ChapterCode,bundle:{sprites:{name:string}[];sounds:Record<string,unknown>;text:Record<string,string>};
 const start=(id:string,seed:number,options:Record<string,unknown>={})=>new EngineBattle(loadSprites(5),equipment,defaultLoadout(),id,seed,{chapterCode:code,...options});
-/** A renderer that only checks: sprites the bundle lacks and numbers that are not. */
-const checkedGraphics=(missing:Set<string>)=>{const names=new Set(bundle.sprites.map(s=>s.name));return new Proxy({},{has:()=>true,get:(_t,k)=>k==='textWidth'?(_f:string,t:string)=>t.length*8:k==='textHeight'?()=>16:(...a:unknown[])=>{if(/^sprite(?!Delete|Offset)/.test(String(k))&&!String(a[0]).startsWith('__')&&!names.has(String(a[0])))missing.add(String(a[0]));for(const v of a)if(typeof v==='number'&&!Number.isFinite(v))missing.add(`${String(k)} gets ${v}`);}}) as any;};
-const objects=(b:EngineBattle)=>(b as any).source.chapter.objects;
+/** Audio spy that records started music and flags any sound effect missing from the chapter bundle. */
+const checkedAudioFor=(b:{sounds:Record<string,unknown>},played:string[],missingSounds:Set<string>)=>{const names=new Set(Object.keys(b.sounds));return (rt:any)=>{rt.sourceAudio={effect:(n:string)=>{if(!names.has(n))missingSounds.add(n);return 1;},music:(n:string)=>{played.push(n);return n;},volume(){},free(){},loop(){},pause(){},resume(){},position(){},playing:()=>true};};};
+const checkedGraphicsFor=(b:{sprites:{name:string}[]},missing:Set<string>)=>{const names=new Set(b.sprites.map(s=>s.name));return new Proxy({},{has:()=>true,get:(_t,k)=>k==='textWidth'?(_f:string,t:string)=>t.length*8:k==='textHeight'?()=>16:(...a:unknown[])=>{if(/^sprite(?!Delete|Offset)/.test(String(k))&&!String(a[0]).startsWith('__')&&!names.has(String(a[0])))missing.add(String(a[0]));for(const v of a)if(typeof v==='number'&&!Number.isFinite(v))missing.add(`${String(k)} gets ${v}`);}}) as any;};
+const checkedGraphics=(missing:Set<string>)=>checkedGraphicsFor(bundle,missing);
+const checkedAudio=(played:string[],missingSounds:Set<string>)=>checkedAudioFor(bundle,played,missingSounds);
+const chapterOf=(b:EngineBattle)=>(b as any).source.chapter;
+const objects=(b:EngineBattle)=>chapterOf(b).objects;
+
+const CHAPTER5_BATTLES:[string,number,number][]=[
+ ['ch5-206',11,8000],['ch5-207',11,8000],['ch5-220',11,8000],['ch5-221',11,10000],
+ ['ch5-222',11,12000],['ch5-223',11,12000],['ch5-224',11,16000],['ch5-225',11,16000],['ch5-229',11,6000],
+];
 
 describe.skipIf(!ready)('Chapter 5 source battles',()=>{
  beforeAll(async()=>{GmInstance.strict=true;code=await import(/* @vite-ignore */pathToFileURL(path.join(root,'battle.js')).href);bundle=JSON.parse(fs.readFileSync(path.join(root,'bundle.json'),'utf8'));setSourceText(bundle.text);});
  afterAll(()=>{GmInstance.strict=false;});
- for(const [id,seed,limit] of [['ch5-224',11,16000],['ch5-225',11,16000]] as const)it(`${id} plays from its opening to victory without a fault or a missing asset`,()=>{
-  const b=start(id,seed,{scoring:true}),g=b.rt.globals,bot=makeBot(b.rt,objects(b),{pink:id==='ch5-224',acts:[id==='ch5-224'?2:1]}),missing=new Set<string>(),rooms=new Set<string>(),climb=climbBot(b.rt,objects(b)),dash=dashBot(b.rt);
+ for(const [id,seed,limit] of CHAPTER5_BATTLES)it(`${id} plays from its opening to victory without a fault or a missing asset`,()=>{
+  const played:string[]=[],missingSounds=new Set<string>(),missing=new Set<string>(),rooms=new Set<string>();
+  const b=start(id,seed,{scoring:true,attach:checkedAudio(played,missingSounds)}),g=b.rt.globals;
+  const bot=id==='ch5-224'||id==='ch5-225'?makeBot(b.rt,objects(b),{pink:id==='ch5-224',acts:[id==='ch5-224'?2:1]}):makeChapter5Bot(b.rt,chapterOf(b),id);
+  const climb=climbBot(b.rt,objects(b)),dash=dashBot(b.rt);
   b.rt.gfx=checkedGraphics(missing);
   let most=0;
-  for(let f=0;f<limit&&!b.outcome;f++){const room=b.rt.room.name;rooms.add(room);if(!room.endsWith('dash'))for(let c=1;c<4;c++)g.hp[c]=g.maxhp[c];g.tension=g.maxtension;(room.endsWith('climb')?climb:room.endsWith('dash')?dash:bot)(f);b.step();b.rt.draw();most=Math.max(most,b.rt.instances.length);}
-  expect(b.outcome).toBe('victory');expect([...missing]).toEqual([]);expect(most).toBeLessThan(700);expect(b.result?.encounter_id).toBe(id);
+  for(let f=0;f<limit&&!b.outcome;f++){const room=b.rt.room.name;rooms.add(room);if(room!=='room_dw_fcastle_flowerydash')for(let c=1;c<4;c++)if(g.maxhp[c])g.hp[c]=g.maxhp[c];g.tension=g.maxtension;(room==='room_dw_fcastle_flowerclimb'?climb:room==='room_dw_fcastle_flowerydash'?dash:bot)(f);b.step();b.rt.draw();most=Math.max(most,b.rt.instances.length);}
+  expect(b.outcome).toBe('victory');expect([...missing]).toEqual([]);expect([...missingSounds]).toEqual([]);expect(most).toBeLessThan(700);expect(b.result?.encounter_id).toBe(id);expect(played.length).toBeGreaterThan(0);
   // Flowery's battle goes on up the tower and in the last dash.
   if(id==='ch5-225')expect([...rooms]).toEqual(['room_dw_fcastle_flowery','room_dw_fcastle_flowerclimb','room_dw_fcastle_flowerydash']);
  },240000);
- for(const id of ['ch5-224','ch5-225'])it(`${id} practice plays every attack to its end`,()=>{
-  const patterns=practicePatterns(id);expect(patterns.length).toBeGreaterThan(14);
+ for(const [id] of CHAPTER5_BATTLES)it(`${id} practice plays every attack to its end`,()=>{
+  const patterns=practicePatterns(id);expect(patterns.length).toBeGreaterThanOrEqual(4);
   for(const [n,{name}] of patterns.entries()){
    // The second and third DATE are long talks; the full battle plays them.
    if(/(Second|Third) DATE/.test(name))continue;
-   const p=createPracticeBattle(loadSprites(5),equipment,defaultLoadout(),id,n,11,{chapterCode:code}),rt=p.rt,g=rt.globals,O=new Proxy({} as Record<string,any>,{get:(_t,k)=>rt.instances.find(i=>i.object.name===k)?.object??{name:'absent',index:-1}}),climb=climbBot(rt,O),dash=dashBot(rt),missing=new Set<string>();
+   const missing=new Set<string>(),missingSounds=new Set<string>(),played:string[]=[];
+   const p=createPracticeBattle(loadSprites(5),equipment,defaultLoadout(),id,n,11,{chapterCode:code,attach:checkedAudio(played,missingSounds)}),rt=p.rt,g=rt.globals,O=new Proxy({} as Record<string,any>,{get:(_t,k)=>rt.instances.find(i=>i.object.name===k)?.object??{name:'absent',index:-1}}),climb=climbBot(rt,O),dash=dashBot(rt);
    rt.gfx=checkedGraphics(missing);
-   for(let f=0;f<5000&&!p.outcome;f++){const room=rt.room.name;if(!room.endsWith('dash'))for(let c=1;c<4;c++)g.hp[c]=g.maxhp[c];(room.endsWith('climb')?climb:dash)(f);p.step();rt.draw();}
-   expect([name,p.outcome,[...missing]]).toEqual([name,'survived',[]]);
+   for(let f=0;f<5000&&!p.outcome;f++){const room=rt.room.name;if(room!=='room_dw_fcastle_flowerydash')for(let c=1;c<4;c++)if(g.maxhp[c])g.hp[c]=g.maxhp[c];(room==='room_dw_fcastle_flowerclimb'?climb:dash)(f);p.step();rt.draw();}
+   expect([name,p.outcome,[...missing],[...missingSounds]]).toEqual([name,'survived',[],[]]);
   }
  },240000);
+ it('keeps global.encounterno after scr_gamestart so multi-encounter bosses select their variant',()=>{
+  const sethAqua=start('ch5-223',1);expect(sethAqua.rt.globals.encounterno).toBe(223);
+  expect(sethAqua.rt.first(objects(sethAqua).obj_aqua_enemy)?.fight_type).toBe('seth');
+  const foxhunt=start('ch5-229',1);expect(foxhunt.rt.globals.encounterno).toBe(229);
+  expect(foxhunt.rt.first(objects(foxhunt).obj_netskie_enemy)?.aquabattle).toBe(true);
+ });
  it('goes to the game over on defeat and keeps the story counters for a retry',()=>{
   const b=start('ch5-224',3,{gameOvers:0}),bot=makeBot(b.rt,objects(b),{pink:true,acts:[2],random:true});
   for(let f=0;f<20000&&!b.ending;f++){bot(f);b.step();b.rt.draw();}
@@ -61,7 +80,59 @@ describe.skipIf(!ready)('Chapter 5 source battles',()=>{
   expect(used).toEqual([1]);
  },60000);
  it('starts its music and loops on the connected host, before the first frame',()=>{
-  const played:string[]=[];start('ch5-225',1,{attach:(rt:any)=>{rt.sourceAudio={effect:()=>1,music:(n:string)=>{played.push(n);return n;},volume(){},free(){},loop(){},pause(){},resume(){},position(){},playing:()=>true};}});
-  expect(played).toContain('Flowerman_Arrangement');
+  for(const [id,track] of [['ch5-206','rakuichi_buster_wip'],['ch5-207','rakuichi_buster_wip'],['ch5-220','miniboss_new_section_idea_wip'],['ch5-221','miniboss_new_section_idea_wip'],['ch5-222','miniboss_new_section_idea_wip'],['ch5-223','miniboss_new_section_idea_wip'],['ch5-224','pink'],['ch5-225','Flowerman_Arrangement'],['ch5-229','rakuichi_buster_wip']] as const){
+   const played:string[]=[];start(id,1,{attach:checkedAudio(played,new Set())});
+   expect(played,id).toContain(track);
+  }
+ });
+});
+
+const ch4Root=path.resolve('public/generated/remake/ch4'),ch4Ready=fs.existsSync(path.join(ch4Root,'battle.js'))&&fs.existsSync(path.join(ch4Root,'bundle.json'))&&fs.existsSync('extracted/chapter4_windows/sprites.json');
+const CHAPTER4_BATTLES:[string,number,number][]=[
+ ['ch4-174',11,8000],['ch4-175',11,16000],['ch4-177',11,4000],['ch4-178',11,10000],['ch4-183',11,10000],
+];
+let ch4Code:ChapterCode,ch4Bundle:{sprites:{name:string}[];sounds:Record<string,unknown>;text:Record<string,string>};
+const start4=(id:string,seed:number,options:Record<string,unknown>={})=>new EngineBattle(loadSprites(4),equipment,defaultLoadout(),id,seed,{chapterCode:ch4Code,...options});
+
+describe.skipIf(!ch4Ready)('Chapter 4 source battles',()=>{
+ beforeAll(async()=>{GmInstance.strict=true;ch4Code=await import(/* @vite-ignore */pathToFileURL(path.join(ch4Root,'battle.js')).href);ch4Bundle=JSON.parse(fs.readFileSync(path.join(ch4Root,'bundle.json'),'utf8'));setSourceText(ch4Bundle.text);});
+ afterAll(()=>{GmInstance.strict=false;});
+ for(const [id,seed,limit] of CHAPTER4_BATTLES)it(`${id} plays from its opening to victory without a fault or a missing asset`,()=>{
+  const played:string[]=[],missingSounds=new Set<string>(),missing=new Set<string>();
+  const b=start4(id,seed,{scoring:true,attach:checkedAudioFor(ch4Bundle,played,missingSounds)}),g=b.rt.globals;
+  const bot=makeChapter4Bot(b.rt,chapterOf(b),id);
+  b.rt.gfx=checkedGraphicsFor(ch4Bundle,missing);
+  let most=0;
+  for(let f=0;f<limit&&!b.outcome;f++){for(let c=1;c<4;c++)if(g.maxhp[c])g.hp[c]=g.maxhp[c];g.tension=g.maxtension;bot(f);b.step();b.rt.draw();most=Math.max(most,b.rt.instances.length);}
+  expect(b.outcome).toBe('victory');expect([...missing]).toEqual([]);expect([...missingSounds]).toEqual([]);expect(most).toBeLessThan(1200);expect(b.result?.encounter_id).toBe(id);expect(played.length).toBeGreaterThan(0);
+  if(id==='ch4-175')expect(played).toEqual(expect.arrayContaining(['titan_battle','mus_knightthought','oldman_helps_out']));
+ },240000);
+ for(const [id] of CHAPTER4_BATTLES)it(`${id} practice plays every attack to its end`,()=>{
+  const patterns=practicePatterns(id);expect(patterns.length).toBeGreaterThanOrEqual(3);
+  for(const [n,{name}] of patterns.entries()){
+   const missing=new Set<string>(),missingSounds=new Set<string>(),played:string[]=[];
+   const p=createPracticeBattle(loadSprites(4),equipment,defaultLoadout(),id,n,11,{chapterCode:ch4Code,attach:checkedAudioFor(ch4Bundle,played,missingSounds)}),rt=p.rt,g=rt.globals;
+   const nav=id==='ch4-174'?ghostHouseBot(rt):dashBot(rt);
+   rt.gfx=checkedGraphicsFor(ch4Bundle,missing);
+   for(let f=0;f<5000&&!p.outcome;f++){for(let c=1;c<4;c++)if(g.maxhp[c])g.hp[c]=g.maxhp[c];nav(f);p.step();rt.draw();}
+   expect([name,p.outcome,[...missing],[...missingSounds]]).toEqual([name,'survived',[],[]]);
+  }
+ },240000);
+ it('ends ch4-178 Dojo defeat cleanly without entering room_gameover',()=>{
+  const b=start4('ch4-178',7),g=b.rt.globals;
+  b.rt.gfx=checkedGraphicsFor(ch4Bundle,new Set());
+  for(let f=0;f<6000&&!b.outcome;f++){
+   // Set party HP to 1 during bullet phase so the Dojo rematch defeats the party cleanly.
+   if(g.mnfight===2)for(let c=1;c<4;c++)if(g.hp[c]>1)g.hp[c]=1;
+   if(f%5===0)b.rt.input.pressed.add(KEY.z);
+   b.step();b.rt.draw();
+  }
+  expect(b.outcome).toBe('defeat');expect(g.flag[36]).toBe(1);expect(b.rt.room.name).toBe('room_dw_castle_dojo');
+ },60000);
+ it('starts its music on the connected host, before the first frame',()=>{
+  for(const [id,track] of [['ch4-174','pumpkin_boss'],['ch4-175','titan_battle'],['ch4-177','titan_spawn'],['ch4-178','battle'],['ch4-183','ch4_battle']] as const){
+   const played:string[]=[];start4(id,1,{attach:checkedAudioFor(ch4Bundle,played,new Set())});
+   expect(played,id).toContain(track);
+  }
  });
 });

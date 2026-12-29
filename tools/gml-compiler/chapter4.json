@@ -1,0 +1,104 @@
+{
+ "objects": [
+  "obj_battlecontroller",
+  "obj_battleback",
+  "obj_jackenstein_enemy",
+  "obj_titan_enemy",
+  "obj_titan_spawn_enemy",
+  "obj_lanino_rematch_enemy",
+  "obj_elnina_rematch_enemy",
+  "obj_holywatercooler_enemy",
+  "obj_heart",
+  "obj_herokris",
+  "obj_herosusie",
+  "obj_heroralsei",
+  "obj_encounterbasic",
+  "obj_astream",
+  "obj_gamecontroller"
+ ],
+ "scripts": [
+  "scr_gamestart",
+  "scr_gamestart_chapter_override",
+  "scr_encountersetup",
+  "scr_weaponinfo_all",
+  "scr_armorinfo_all",
+  "scr_iteminfo_all",
+  "scr_weaponinfo_mine",
+  "scr_armorinfo_mine",
+  "snd_init",
+  "scr_controls_default",
+  "scr_ascii_input_names",
+  "scr_input_manager_init"
+ ],
+ "overrides": [
+  "object_get_depth",
+  "scr_84_get_lang_string",
+  "scr_84_get_sprite",
+  "scr_84_get_sound",
+  "scr_84_get_font",
+  "is_english",
+  "scr_debug",
+  "scr_debug_print",
+  "shader_replace_simple_sync",
+  "scr_is_switch_os",
+  "scr_load_audio",
+  "scr_prefetch_textures"
+ ],
+ "cutScripts": [
+  "scr_load",
+  "scr_save",
+  "scr_tempload",
+  "scr_tempsave"
+ ],
+ "cutObjects": [
+  "obj_time",
+  "obj_initializer",
+  "obj_initializer2",
+  "obj_shop"
+ ],
+ "cutPatterns": [
+  "enemy\\d*$",
+  "enemy_",
+  "^obj_(ch5_|ch4_|ch3_|ch2_|dw_|room_|npc|actor|cutscene|caterpillar|climb|plat_|platswap|fusionmenu|custommenu|readable|darkcontroller|overworldc|save|event|treasure|parallax|border|shop|lancerboss|trashy|multiboss|checker|joker|king|susieenemy|doorA|doorB|markerA|debug_)"
+ ],
+ "keepPatterns": [
+  "^obj_(jackenstein|titan|titan_spawn|lanino_rematch|elnina_rematch|holywatercooler)_enemy$",
+  "^obj_enemy_"
+ ],
+ "keep": [
+  "obj_elnina_lanino_rematch_controller",
+  "obj_darkness_overlay",
+  "obj_lightsource_heartlight",
+  "obj_titan_platform",
+  "obj_titan_fg_draw",
+  "obj_titan_gerson_marker"
+ ],
+ "methods": [
+  "answer_choice",
+  "cancel",
+  "continue_scene",
+  "get_consumer_trophy",
+  "play_hard",
+  "play_normal",
+  "show_code_entry",
+  "show_convo",
+  "show_scroller",
+  "trigger_event",
+  "wakeuptext"
+ ],
+ "ignoredEvents": [
+  "obj_jackenstein_enemy KeyPress_32",
+  "obj_jackenstein_enemy Mouse_60",
+  "obj_jackenstein_enemy Mouse_61",
+  "obj_jackendummy KeyPress_32",
+  "obj_jackendummy Mouse_60",
+  "obj_jackendummy Mouse_61",
+  "obj_titan_enemy KeyPress_8",
+  "obj_elnina_lanino_rematch_controller KeyPress_17",
+  "obj_gamecontroller Other_75"
+ ],
+ "rooms": [],
+ "functions": [
+  "lerp"
+ ]
+}

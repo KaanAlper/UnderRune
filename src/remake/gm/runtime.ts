@@ -12,7 +12,7 @@ export type GmEvent='preCreate'|'create'|'destroy'|'cleanup'|'roomStart'|'roomEn
 export type GmHandler=(self:GmInstance,rt:GmRuntime)=>void;
 export type GmCollision={target:GmObjectDef;run:(self:GmInstance,other:GmInstance,rt:GmRuntime)=>void};
 export interface GmObjectDef{
- name:string;index:number;parent?:GmObjectDef;sprite?:string;mask?:string;visible?:boolean;depth?:number;
+ name:string;index:number;parent?:GmObjectDef;sprite?:string;mask?:string;visible?:boolean;depth?:number;persistent?:boolean;
  events?:Partial<Record<GmEvent,GmHandler>>;collisions?:GmCollision[];
 }
 
@@ -25,7 +25,8 @@ export class GmInstance{
  private $speed=0;private $direction=0;private $hspeed=0;private $vspeed=0;
  private $friction=0;private $gravity=0;private $gravityDirection=270;
  private $imageIndex=0;private $imageSpeed=1;imageAngle=0;private $imageXscale=1;private $imageYscale=1;private $imageAlpha=1;imageBlend=0xffffff;
- mask:string|null;visible:boolean;live=true;
+ mask:string|null;visible:boolean;persistent:boolean;live=true;
+ path_index=-1;path_speed=0;path_position=0;path_positionprevious=0;path_scale=1;path_orientation=0;path_endaction=0;
  private $sprite:string|null=null;
  /** The runtime's frame counts, for sprite_index's rule below. */
  frameCount?:(sprite:string)=>number|undefined;
@@ -51,7 +52,7 @@ export class GmInstance{
  constructor(readonly id:number,public object:GmObjectDef,x:number,y:number){
   this.$x=f32(x);this.$y=f32(y);this.xstart=this.$x;this.ystart=this.$y;this.xprevious=this.$x;this.yprevious=this.$y;
   // Objects do not inherit their parent's sprite or mask.
-  this.sprite=object.sprite??null;this.mask=object.mask??null;this.depth=object.depth??0;this.visible=object.visible??true;
+  this.sprite=object.sprite??null;this.mask=object.mask??null;this.depth=object.depth??0;this.visible=object.visible??true;this.persistent=object.persistent??false;
   if(GmInstance.strict)return new Proxy(this,STRICT_READS);
  }
  /** GameMaker stops with "variable not set before reading it" when code reads an instance variable nothing has set.

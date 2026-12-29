@@ -6,6 +6,7 @@ import type {Language,Names,Value} from './language';
 const FPS=30;
 export function createSound(rt:GmRuntime,R:Language,names:Names):Record<string,Value>{
  const num=R.num,streams=new Set<string>();
+ let listener=[0,0,0];
  /** The host numbers its voices from 1, where GameMaker has its sound resources: the game sees them moved up, so
   * that stopping or pitching one playing sound never reaches a resource with the same number. */
  const VOICE=1e6;
@@ -57,7 +58,12 @@ export function createSound(rt:GmRuntime,R:Language,names:Names):Record<string,V
   audio_sound_get_pitch:(_s,_o,v)=>matching(key(v))[0]?.[1].pitch??rt.soundGetPitch?.(hosted(key(v)))??1,
   audio_sound_get_track_position:(_s,_o,v)=>{const k=key(v),p=isStream(k)?host()?.position(k):undefined;return typeof p==='number'&&p>0?p:clock(k);},
   audio_sound_set_track_position:(_s,_o,v,p)=>{const k=key(v),s=started.get(k);if(s){s.offset=num(p);s.at=s.paused??rt.frame;}host()?.position(k,num(p));},
-  audio_exists:(_s,_o,v)=>isStream(v)||names.sounds.includes(key(v)),audio_get_name:(_s,_o,v)=>{const k=key(v);return typeof k==='number'?voices.get(k)??'<undefined>':k;},audio_sound_length:()=>{throw Error('audio_sound_length is not available');},audio_set_master_gain:()=>{},audio_group_set_gain:()=>{},audio_group_is_loaded:()=>true,audio_group_load:()=>true,audio_listener_position:()=>{},
+  audio_play_sound_at:(s,o,v,x,y,z,ref,max,factor,loop,priority,gain,offset,pitch)=>{
+   const d=Math.hypot(num(x)-listener[0],num(y)-listener[1],num(z)-listener[2]),r=num(ref),mx=num(max),f=num(factor);
+   const atten=mx>r?Math.max(0,Math.min(1,1-f*(Math.min(mx,Math.max(r,d))-r)/(mx-r))):1;
+   return calls.audio_play_sound(s,o,v,priority,loop,(gain===undefined?1:num(gain))*atten,offset,pitch);
+  },
+  audio_exists:(_s,_o,v)=>isStream(v)||names.sounds.includes(key(v)),audio_get_name:(_s,_o,v)=>{const k=key(v);return typeof k==='number'?voices.get(k)??'<undefined>':k;},audio_sound_length:()=>{throw Error('audio_sound_length is not available');},audio_set_master_gain:()=>{},audio_group_set_gain:()=>{},audio_group_is_loaded:()=>true,audio_group_load:()=>true,audio_listener_position:(_s,_o,x,y,z)=>{listener=[num(x),num(y),num(z)];},audio_listener_orientation:()=>{},audio_falloff_set_model:()=>{},
  };
  return calls;
 }

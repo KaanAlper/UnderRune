@@ -19,13 +19,32 @@ it('resolves each playable source battle with its own party, stats and music',()
  expect(sourceEncounter('ch2-62')).toMatchObject({name:"Sweet & K_K & Cap'n",party:[1,2,3],hp:120,attack:8,music:'',practice:true});
  expect(sourceEncounter('ch2-84')).toMatchObject({name:'GIGA Queen',party:[1],hp:4500,attack:7.5,music:'boxing_boss',practice:true});
  expect(sourceEncounter('ch3-115')).toMatchObject({name:'Roaring Knight',party:[1,2,3],hp:7300,attack:40,music:'knight',practice:true});
+ expect(sourceEncounter('ch4-160')).toMatchObject({name:'Hammer of Justice',party:[2],hp:1350,attack:14,music:'ch4_extra_boss',practice:true});
+ expect(sourceEncounter('ch4-174')).toMatchObject({name:'Jackenstein',party:[1,2,3],hp:1350,attack:14,music:'pumpkin_boss',practice:true});
+ expect(sourceEncounter('ch4-175')).toMatchObject({name:'Titan',party:[1,2,3],hp:21000,attack:18,music:'titan_battle',practice:true});
+ expect(sourceEncounter('ch4-177')).toMatchObject({name:'Titan Spawn',party:[1,2,3],hp:3000,attack:18,music:'titan_spawn',practice:true});
+ expect(sourceEncounter('ch4-178')).toMatchObject({name:'Lanino & Elnina',party:[1,2,3],hp:4440,attack:16,music:'battle',practice:true});
+ expect(sourceEncounter('ch4-183')).toMatchObject({name:'HolywaterCooler',party:[1,2,3],hp:1740,attack:14,music:'ch4_battle',practice:true});
+ expect(sourceEncounter('ch5-206')).toMatchObject({name:'Netskie',party:[1,2,3],hp:1545,attack:16,music:'rakuichi_buster_wip',practice:true});
+ expect(sourceEncounter('ch5-207')).toMatchObject({name:'Terakota',party:[1,2,3],hp:1545,attack:16,music:'rakuichi_buster_wip',practice:true});
+ expect(sourceEncounter('ch5-220')).toMatchObject({name:'Aqua',party:[1],hp:3060,attack:16,music:'miniboss_new_section_idea_wip',practice:true});
+ expect(sourceEncounter('ch5-221')).toMatchObject({name:'Orange & Green',party:[1,2,3],hp:2060,attack:16,music:'miniboss_new_section_idea_wip',practice:true});
+ expect(sourceEncounter('ch5-222')).toMatchObject({name:'Blue & Yellow',party:[1,2,3],hp:2060,attack:16,music:'miniboss_new_section_idea_wip',practice:true});
+ expect(sourceEncounter('ch5-223')).toMatchObject({name:'Seth & Aqua',party:[1,2,3],hp:3600,attack:16,music:'miniboss_new_section_idea_wip',practice:true});
+ expect(sourceEncounter('ch5-224')).toMatchObject({name:'Pink',party:[1,2,3],hp:7000,attack:16,music:'pink',practice:true});
+ expect(sourceEncounter('ch5-225')).toMatchObject({name:'Flowery',party:[1,2,3],hp:7000,attack:16,music:'Flowerman_Arrangement',practice:true});
+ expect(sourceEncounter('ch5-229')).toMatchObject({name:'Netskie',party:[1,2,3],hp:1545,attack:16,music:'rakuichi_buster_wip',practice:true});
 });
 it('does not unlock attack-only ports or unknown encounters',()=>{
  for(const id of ['ch1-15','ch2-65','missing'])expect(sourceEncounter(id)).toBeUndefined();
  expect(developmentEncounter('ch2-62')).toMatchObject({name:"Sweet & K_K & Cap'n",party:[1,2,3],hp:120,attack:8,music:'',practice:true});
  expect(developmentEncounter('ch2-84')).toMatchObject({name:'GIGA Queen',party:[1],hp:4500,attack:7.5,music:'boxing_boss',practice:true});
  expect(availableEncounters(1).map(p=>p.id)).toEqual(['ch1-2','ch1-8','ch1-12','ch1-25','ch1-27','ch1-20','ch1-31','ch1-40']);expect(availableEncounters(2).map(p=>p.id)).toEqual(['ch2-61','ch2-57','ch2-81','ch2-83','ch2-60','ch2-89','ch2-63','ch2-59','ch2-58','ch2-82','ch2-71','ch2-62','ch2-84']);
+ expect(availableEncounters(4).map(p=>p.id)).toEqual(['ch4-160','ch4-174','ch4-175','ch4-177','ch4-178','ch4-183']);
+ expect(availableEncounters(5).map(p=>p.id)).toEqual(['ch5-206','ch5-207','ch5-220','ch5-221','ch5-222','ch5-223','ch5-224','ch5-225','ch5-229']);
 });
 it('shows availability for the selected chapter rather than other chapters',()=>{
  expect(availabilityLabel(1)).toBe('LANCER + CLOVER + K.ROUND + JEVIL + SUSIE & LANCER + KING AVAILABLE');expect(availabilityLabel(2)).toBe('SPAMTON NEO + TASQUE MANAGER + WEREWEREWIRE + MAUSWHEEL + SPAMTON + ROUXLS + QUEEN + BERDLY + CLOVER + SWEET & K_K & CAP\'N + GIGA QUEEN AVAILABLE');
+ expect(availabilityLabel(4)).toBe('HAMMER OF JUSTICE + JACKENSTEIN + TITAN + TITAN SPAWN + LANINO & ELNINA + HOLYWATERCOOLER AVAILABLE');
+ expect(availabilityLabel(5)).toBe('NETSKIE + TERAKOTA + AQUA + ORANGE & GREEN + BLUE & YELLOW + SETH & AQUA + PINK + FLOWERY AVAILABLE');
 });

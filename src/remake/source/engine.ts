@@ -67,7 +67,7 @@ export function createEngine(rt:GmRuntime,R:Language,names:Names,scripts:Record<
  const comparable=(a:Value,b:Value)=>typeof a==='string'&&typeof b==='string'?a<b?-1:a>b?1:0:num(a)-num(b);
  const calls:Record<string,Call>={
   // Maths and random rolls.
-  abs:(_s,_o,v)=>Math.abs(num(v)),sign:(_s,_o,v)=>Math.sign(num(v)),sqr:(_s,_o,v)=>v*v,sqrt:(_s,_o,v)=>Math.sqrt(num(v)),power:(_s,_o,a,b)=>Math.pow(num(a),num(b)),exp:(_s,_o,v)=>Math.exp(v),ln:(_s,_o,v)=>Math.log(v),log2:(_s,_o,v)=>Math.log2(v),log10:(_s,_o,v)=>Math.log10(v),
+  abs:(_s,_o,v)=>Math.abs(num(v)),sign:(_s,_o,v)=>Math.sign(num(v)),sqr:(_s,_o,v)=>v*v,sqrt:(_s,_o,v)=>Math.sqrt(num(v)),power:(_s,_o,a,b)=>Math.pow(num(a),num(b)),exp:(_s,_o,v)=>Math.exp(v),ln:(_s,_o,v)=>Math.log(v),log2:(_s,_o,v)=>Math.log2(v),log10:(_s,_o,v)=>Math.log10(v),logn:(_s,_o,base,v)=>Math.log(num(v))/Math.log(num(base)),
   sin:(_s,_o,v)=>Math.sin(num(v)),cos:(_s,_o,v)=>Math.cos(num(v)),tan:(_s,_o,v)=>Math.tan(v),dsin:(_s,_o,v)=>Math.sin(num(v)*Math.PI/180),dcos:(_s,_o,v)=>Math.cos(num(v)*Math.PI/180),dtan:(_s,_o,v)=>Math.tan(v*Math.PI/180),
   arcsin:(_s,_o,v)=>Math.asin(v),arccos:(_s,_o,v)=>Math.acos(v),arctan:(_s,_o,v)=>Math.atan(v),arctan2:(_s,_o,y,x)=>Math.atan2(y,x),darctan2:(_s,_o,y,x)=>Math.atan2(y,x)*180/Math.PI,degtorad:(_s,_o,v)=>v*Math.PI/180,radtodeg:(_s,_o,v)=>v*180/Math.PI,
   floor:(_s,_o,v)=>Math.floor(num(v)),ceil:(_s,_o,v)=>Math.ceil(num(v)),round:(_s,_o,v)=>m.round(num(v)),frac:(_s,_o,v)=>v-Math.trunc(v),int64:(_s,_o,v)=>Math.trunc(num(v)),
@@ -149,10 +149,10 @@ export function createEngine(rt:GmRuntime,R:Language,names:Names,scripts:Record<
   // Save files and saved lists belong to the overworld's code paths; reaching one from a battle is a fault.
   ...Object.fromEntries(['file_text_open_read','file_text_open_write','file_text_read_real','file_text_read_string','file_text_readln','file_text_close','ds_list_read','ds_list_write'].map(n=>[n,()=>{throw Error(`${n} is not available in a battle`);}])),
   // Files, system and diagnostics have no counterpart in a browser battle.
-  show_debug_message:()=>{},show_debug_message_concat:()=>{},file_exists:()=>false,ini_open:()=>{},ini_open_from_string:()=>{},ini_close:()=>'',ini_read_real:(_s,_o,_a,_b,v)=>v,ini_read_string:(_s,_o,_a,_b,v)=>v,ini_write_real:()=>{},ini_write_string:()=>{},os_get_info:()=>-1,os_get_language:()=>'en',os_is_paused:()=>false,
+  show_debug_message:()=>{},show_debug_message_concat:()=>{},file_exists:()=>false,ini_open:()=>{},ini_open_from_string:()=>{},ini_close:()=>'',ini_read_real:(_s,_o,_a,_b,v)=>v,ini_read_string:(_s,_o,_a,_b,v)=>v,ini_write_real:()=>{},ini_write_string:()=>{},os_get_info:()=>-1,os_get_language:()=>'en',os_get_region:()=>'US',os_is_paused:()=>false,
   hide_border:()=>{},set_border:()=>{},show_border:()=>{},gc_collect:()=>{},event_number:()=>0,
   current_time:()=>rt.frame*1000/30,date_current_datetime:()=>Date.now()/DAY+25569,
-  path_add:()=>rt.paths.add(),path_delete:(_s,_o,p)=>rt.paths.delete(p),path_exists:(_s,_o,p)=>rt.paths.exists(p),path_set_kind:(_s,_o,p,k)=>rt.paths.setKind(p,k),path_set_precision:(_s,_o,p,k)=>rt.paths.setPrecision(p,k),path_set_closed:(_s,_o,p,c)=>rt.paths.setClosed(p,R.t(c)),path_add_point:(_s,_o,p,x,y,v)=>rt.paths.addPoint(p,x,y,v),path_start:(s,_o,p,v,e,a)=>rt.paths.start(s,p,v,e,R.t(a)),path_end:s=>rt.paths.end(s),path_get_x:(_s,_o,p,t)=>rt.paths.getX(p,t),path_get_y:(_s,_o,p,t)=>rt.paths.getY(p,t),
+  path_add:()=>rt.paths.add(),path_delete:(_s,_o,p)=>rt.paths.delete(p),path_exists:(_s,_o,p)=>rt.paths.exists(p),path_set_kind:(_s,_o,p,k)=>rt.paths.setKind(p,k),path_set_precision:(_s,_o,p,k)=>rt.paths.setPrecision(p,k),path_set_closed:(_s,_o,p,c)=>rt.paths.setClosed(p,R.t(c)),path_add_point:(_s,_o,p,x,y,v)=>rt.paths.addPoint(p,x,y,v),path_clear_points:(_s,_o,p)=>rt.paths.clearPoints(p),path_get_point_x:(_s,_o,p,i)=>rt.paths.getPointX(p,num(i)),path_get_point_y:(_s,_o,p,i)=>rt.paths.getPointY(p,num(i)),path_start:(s,_o,p,v,e,a)=>rt.paths.start(s,p,v,e,R.t(a)),path_end:s=>rt.paths.end(s),path_get_x:(_s,_o,p,t)=>rt.paths.getX(p,t),path_get_y:(_s,_o,p,t)=>rt.paths.getY(p,t),
   ...Object.fromEntries(['vertex_create_buffer','vertex_begin','vertex_position','vertex_normal','vertex_colour','vertex_end','vertex_submit','vertex_delete_buffer','ds_grid_destroy','ds_queue_destroy','ds_stack_destroy','ds_priority_destroy','buffer_create','buffer_write','buffer_get_size','buffer_save_async','buffer_async_group_begin','buffer_async_group_option','buffer_async_group_end','json_encode','game_restart','room_goto_next','room_goto_previous'].map(n=>[n,()=>{throw Error(`${n} is not available in a battle`);}])),
   window_get_fullscreen:()=>false,audio_group_set_gain:()=>{},
   vertex_format_begin:()=>{},vertex_format_add_colour:()=>{},vertex_format_add_position:()=>{},vertex_format_add_normal:()=>{},vertex_format_end:()=>0,
@@ -160,6 +160,7 @@ export function createEngine(rt:GmRuntime,R:Language,names:Names,scripts:Record<
   // Colours.
   make_color_rgb:(_s,_o,r,g,b)=>(r&255)|((g&255)<<8)|((b&255)<<16),make_colour_rgb:(_s,_o,r,g,b)=>(r&255)|((g&255)<<8)|((b&255)<<16),make_color_hsv:(_s,_o,h,s,v)=>makeColorHsv(num(h),num(s),num(v)),make_colour_hsv:(_s,_o,h,s,v)=>makeColorHsv(num(h),num(s),num(v)),merge_color:(_s,_o,a,b,t)=>mergeColor(num(a),num(b),num(t)),merge_colour:(_s,_o,a,b,t)=>mergeColor(num(a),num(b),num(t)),
   color_get_red:(_s,_o,c)=>c&255,color_get_green:(_s,_o,c)=>(c>>8)&255,color_get_blue:(_s,_o,c)=>(c>>16)&255,
+  colour_get_red:(_s,_o,c)=>c&255,colour_get_green:(_s,_o,c)=>(c>>8)&255,colour_get_blue:(_s,_o,c)=>(c>>16)&255,
  };
  /** ds_list_shuffle / array_shuffle: swaps random pairs, as the runner does. */
  function shuffle(a:Value[]){for(let i=a.length-1;i>0;i--){const j=rnd.irandom(i);[a[i],a[j]]=[a[j],a[i]];}}

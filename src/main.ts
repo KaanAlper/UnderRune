@@ -24,7 +24,7 @@ import {setSourceText} from './remake/host/text';
 import {createPracticeBattle,practicePatterns,JEVIL_PATTERNS,type PracticeSession} from './remake/host/practice';
 import {EngineBattle,type Session} from './remake/host/engine';
 import {SourceGraphics} from './remake/host/source-graphics';
-import {loadChapterCode} from './remake/host/source-battle';
+import {loadChapterCode,resolveSourceSetup} from './remake/host/source-battle';
 import type {ChapterCode} from './remake/source/chapter';
 import {sourceEncounter,developmentEncounter,availabilityLabel,availableEncounters} from './remake/host/encounters';
 // Local dev server only: ?dev=1 also opens ported encounters that are not public yet. Production builds drop this.
@@ -121,8 +121,9 @@ async function launchRemake(record:EncounterRecord,loadout:Loadout){
  const pattern=Number(element<HTMLSelectElement>('attack-select').value)||0;
  remakeLoad=token;
  try{const remakeAssets=remakeCache.get(record.chapter)??await loadRemakeAssets(record.chapter);if(!sceneWork.current(token))return;remakeCache.set(record.chapter,remakeAssets);await audio.prepareEffects(remakeAssets.sounds,token.signal);const neoHost=isNeoEncounter(record.id)?(await import('./remake/host/neo')).installNeoHost:undefined;
-  // Load each chapter's boss registry only when entering one of its battles.
-  const chapterHost=record.chapter===4?(await import('./remake/host/chapter4-bosses')).installChapter4BossHost:record.chapter===3?(await import('./remake/host/chapter3-bosses')).installChapter3BossHost:record.chapter===2&&!isNeoEncounter(record.id)?(await import('./remake/host/chapter2-bosses')).installChapter2BossHost:undefined;const chapterCode=record.chapter===5?chapterCodes.get(5)??await loadChapterCode(5):undefined;if(chapterCode)chapterCodes.set(5,chapterCode);if(!sceneWork.current(token))return;closeBattle();if(chapterCode)audio.stop();else audio.play(encounter.music);setSourceText(remakeAssets.text);publicLoadout=structuredClone(loadout);
+  // Load each chapter's boss registry (hand-ported) or compiled battle code only when entering one of its battles.
+  const isSource=!!resolveSourceSetup(record.id);
+  const chapterHost=isSource?undefined:record.chapter===4?(await import('./remake/host/chapter4-bosses')).installChapter4BossHost:record.chapter===3?(await import('./remake/host/chapter3-bosses')).installChapter3BossHost:record.chapter===2&&!isNeoEncounter(record.id)?(await import('./remake/host/chapter2-bosses')).installChapter2BossHost:undefined;const chapterCode=isSource?chapterCodes.get(record.chapter)??await loadChapterCode(record.chapter):undefined;if(chapterCode)chapterCodes.set(record.chapter,chapterCode);if(!sceneWork.current(token))return;closeBattle();if(chapterCode)audio.stop();else audio.play(encounter.music);setSourceText(remakeAssets.text);publicLoadout=structuredClone(loadout);
   // The game calls randomize() when it starts: every battle gets its own random seed (tests and comparisons fix it).
   // ?seed=N repeats a run exactly (comparisons with the original's recordings).
   const fixedSeed=new URLSearchParams(location.search).get('seed'),seed=fixedSeed!==null?Number(fixedSeed)>>>0:crypto.getRandomValues(new Uint32Array(1))[0];
@@ -195,7 +196,7 @@ function updateControls(){
   for(let i=1;i<=5;i++)addHitbox('Chapter '+i,175,112+(i-1)*32,270,31,()=>void openChapter(i));overlay.children[chapter-1]?.setAttribute('aria-current','true');status.textContent='DEVICE_MENU';
  }
  if(scenes.current==='menu'){
-  const rows=menuRecords();if(bossDeck){const mounted=!overlay.contains(bossDeck.element);if(mounted)overlay.replaceChildren(bossDeck.element);bossDeck.update(rows,selection,chapter,prefs.completed,id=>publicMode?!!playableEncounter(id):nativeIds.has(id)||!!playableEncounter(id),index=>{selection=index;sceneKey='';},()=>{if(scenes.current!=='menu')return;audio.unlock();void startBattle(false);});if(mounted)bossDeck.focusSelected();}
+  const rows=menuRecords();if(bossDeck){const mounted=!overlay.contains(bossDeck.element);if(mounted)overlay.replaceChildren(bossDeck.element);bossDeck.update(rows,selection,chapter,prefs.completed,id=>publicMode?!!playableEncounter(id):nativeIds.has(id)||!!playableEncounter(id),index=>{selection=index;sceneKey='';updateControls();},()=>{if(scenes.current!=='menu')return;audio.unlock();void startBattle(false);});if(mounted)bossDeck.focusSelected();}
   const selectedId=rows[selection].id,patterns=practicePatterns(selectedId);
   const select=element<HTMLSelectElement>('attack-select'),previous=patternEncounterId===selectedId?select.value:'0';patternEncounterId=selectedId;select.replaceChildren();for(const [i,a]of patterns.entries()){const opt=document.createElement('option');opt.value=String(i);opt.textContent=a.name;select.append(opt);}select.value=Number(previous)<patterns.length?previous:'0';
   if(!patterns.length){const opt=document.createElement('option');opt.value='0';opt.textContent='Practice not available yet';select.append(opt);select.value='0';}

@@ -1,3 +1,6 @@
+import {bbox,instancesMeet} from '../../src/remake/gm/collision';
+import {isA} from '../../src/remake/gm/runtime';
+
 /** Plays a battle for the tests: chooses ACTs, steers purple souls to hearts. Survival is the caller's business. */
 export function makeBot(rt:any,O:any,opts:{pink:boolean;acts:number[];random?:boolean}){
  const g=rt.globals;let seed=1,hold=0,until=0,choice:any=null;const r=()=>(seed=(seed*16807)%2147483647)/2147483647,KEYS=[39,38,37,40];
@@ -57,8 +60,174 @@ export function climbBot(rt:any,O:any){
  };
 }
 
+/** Plays a Chapter 5 compiled battle to victory (ACT/Spare, Aqua's distinct ACTs, or Blue & Yellow's 4 courtroom trials). */
+export function makeChapter5Bot(rt:any,chapter:any,id:string){
+ const g=rt.globals,O=chapter.objects,R=chapter.R,KEYS=[39,38,37,40];
+ let seed=1,hold=39,aquaAct=1,sethToggle=0,sawBullets=false;
+ const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ return (f:number)=>{
+  rt.input.held.clear();
+  if(g.mnfight===2)sawBullets=true;else if(g.mnfight===0&&sawBullets){sawBullets=false;aquaAct++;}
+  const tm=O.obj_yellow_trial_manager?rt.first(O.obj_yellow_trial_manager):undefined;
+  if(tm){
+   if(f%4===0){
+    if(tm.evidence_mode){
+     const targetId=tm.trial_id,curEv=tm.evidence_counter,ev=R.acc('|',tm.evidence_list,curEv);
+     if(ev&&ev[2]===targetId)rt.input.pressed.add(90);
+     else{let idx=-1;for(let i=0;i<15;i++){const x=R.acc('|',tm.evidence_list,i);if(!x)break;if(x[2]===targetId){idx=i;break;}}rt.input.pressed.add(idx>curEv?39:37);}
+    }else if(tm.can_control&&tm.current_perp&&tm.current_perp!==-1){
+     const perp=rt.byId(tm.current_perp)??tm.current_perp,culprit=tm.trial_array?.[tm.trial_id]?.culprit;
+     if(perp?.perp_index===culprit)rt.input.pressed.add(90);else rt.input.pressed.add(39);
+    }else rt.input.pressed.add(90);
+   }
+   return;
+  }
+  if(f%5===0){
+   if(g.myfight===0&&g.charturn<3){
+    const canSpare=(slot:number)=>g.monster[slot]===1&&g.mercymod[slot]>=100;
+    if(g.bmenuno===1){rt.input.pressed.add(88);return;}
+    if(g.bmenuno===0){
+     if(id==='ch5-222')g.bmenucoord[0][g.charturn]=g.charturn===0?1:4;
+     else if(canSpare(0)||canSpare(1))g.bmenucoord[0][g.charturn]=3;
+     else g.bmenucoord[0][g.charturn]=1;
+    }else if(g.bmenuno===11||g.bmenuno===12||g.bmenuno===13){
+     if(g.bmenuno===12)g.bmenucoord[12][g.charturn]=canSpare(0)?0:1;
+     else if(id==='ch5-222'){const yel=rt.first(O.obj_yellow_enemy);g.bmenucoord[g.bmenuno][g.charturn]=yel&&!yel.evidence_obtained?.[yel.trial_counter]?0:1;}
+     else if(id==='ch5-223')g.bmenucoord[g.bmenuno][g.charturn]=sethToggle%2;
+     else g.bmenucoord[g.bmenuno][g.charturn]=g.monster[0]?0:1;
+    }else if(g.bmenuno===9){
+     if(id==='ch5-220')g.bmenucoord[9][g.charturn]=aquaAct%6;
+     else if(id==='ch5-206')g.bmenucoord[9][g.charturn]=2;
+     else if(id==='ch5-222')g.bmenucoord[9][g.charturn]=g.bmenucoord[11][g.charturn]===0?0:1;
+     else if(id==='ch5-223'){g.bmenucoord[9][g.charturn]=1;sethToggle++;}
+     else g.bmenucoord[9][g.charturn]=1;
+    }else if(g.bmenuno===2)g.bmenucoord[2][g.charturn]=0;
+    rt.input.pressed.add(90);
+   }else rt.input.pressed.add(90);
+  }
+  if(g.mnfight!==2)return;
+  if(f%7===0)hold=KEYS[Math.floor(r()*4)];rt.input.held.add(hold);if(r()<.5)rt.input.held.add(90);
+ };
+}
+
 /** Mashes through the last scene: advances text, slashes and jumps. */
 export function dashBot(rt:any){
  let seed=7,held=0;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
  return (f:number)=>{rt.input.held.clear();if(f%6===0)rt.input.pressed.add(90);if(f%6===3)rt.input.pressed.add(88);if(f%20===0)held=[37,38,39,40,0][Math.floor(r()*5)];if(held)rt.input.held.add(held);};
+}
+
+/** Plays a Chapter 4 compiled battle to victory (Jackenstein Unleash/chase, Titan Unleash/FIGHT/DualBuster/Idea,
+ * Titan Spawn Banish, Lanino & Elnina forecast matching, and HolywaterCooler / Miss Mizzle spare). */
+export function makeChapter4Bot(rt:any,chapter:any,id:string){
+ const g=rt.globals,O=chapter.objects,KEYS=[39,38,37,40];
+ let seed=1,hold=39;
+ const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ return (f:number)=>{
+  rt.input.held.clear();
+  const choicer=O.obj_choicer_neo?rt.first(O.obj_choicer_neo):undefined;
+  if(choicer){if(f%4===0)rt.input.pressed.add(choicer.mychoice<0?37:90);return;}
+  if(g.myfight===1){
+   const bars=O.obj_attackpress?rt.all(O.obj_attackpress):[];
+   for(const b of bars)if(b.points>120&&b.active){rt.input.pressed.add(90);return;}
+   if(f%5===0)rt.input.pressed.add(90);
+   return;
+  }
+  if(f%5===0){
+   if(g.myfight===0&&g.charturn<3){
+    const canSpare=(slot:number)=>g.monster[slot]===1&&g.mercymod[slot]>=100;
+    if(g.bmenuno===1&&id!=='ch4-175'){rt.input.pressed.add(88);return;}
+    if(g.bmenuno===0){
+     if(id==='ch4-175'){const t=rt.first(O.obj_titan_enemy);g.bmenucoord[0][g.charturn]=t?.susiesideaenabled||t?.dualbusterenabled?(g.charturn===0?1:0):t?.unleashed?0:(g.charturn===0?1:0);}
+     else if(id==='ch4-174'||id==='ch4-177')g.bmenucoord[0][g.charturn]=g.charturn===0?1:4;
+     else if(id==='ch4-178')g.bmenucoord[0][g.charturn]=1;
+     else if(id==='ch4-183')g.bmenucoord[0][g.charturn]=canSpare(0)?3:1;
+    }else if(g.bmenuno===1||g.bmenuno===11||g.bmenuno===12||g.bmenuno===13){
+     if(id==='ch4-178'){const ctrl=rt.first(O.obj_elnina_lanino_rematch_controller);g.bmenucoord[g.bmenuno][g.charturn]=g.charturn===0&&(ctrl?.attack_chosen==='rain'||ctrl?.attack_chosen==='snow')?1:0;}
+     else g.bmenucoord[g.bmenuno][g.charturn]=g.monster[0]?0:1;
+    }else if(g.bmenuno===9){
+     if(id==='ch4-174')g.bmenucoord[9][g.charturn]=1;
+     else if(id==='ch4-175'){const t=rt.first(O.obj_titan_enemy);g.bmenucoord[9][g.charturn]=t?.susiesideaenabled||t?.dualbusterenabled?0:3;}
+     else if(id==='ch4-177')g.bmenucoord[9][g.charturn]=3;
+     else if(id==='ch4-178'){const w=rt.first(O.obj_elnina_lanino_rematch_controller)?.attack_chosen;g.bmenucoord[9][g.charturn]=g.charturn===0?(w==='sun'||w==='snow'?2:1):0;}
+     else if(id==='ch4-183')g.bmenucoord[9][g.charturn]=1;
+    }else if(g.bmenuno===2)g.bmenucoord[2][g.charturn]=0;
+    rt.input.pressed.add(90);
+   }else rt.input.pressed.add(90);
+  }
+  if(g.mnfight!==2)return;
+  const jack=O.obj_ghosthouse_jackolantern_merciful?rt.first(O.obj_ghosthouse_jackolantern_merciful):undefined,heart=O.obj_heart?rt.first(O.obj_heart):undefined;
+  if(jack&&heart){
+   if(jack.x>heart.x+6)rt.input.held.add(39);else if(jack.x<heart.x-6)rt.input.held.add(37);
+   if(jack.y>heart.y+6)rt.input.held.add(40);else if(jack.y<heart.y-6)rt.input.held.add(38);
+   return;
+  }
+  if(f%7===0)hold=KEYS[Math.floor(r()*4)];rt.input.held.add(hold);if(r()<.5)rt.input.held.add(90);
+ };
+}
+
+/** Navigates Jackenstein's Ghost House mazes to keys and the exit (and chases the merciful jack-o-lantern in Unleash). */
+export function ghostHouseBot(rt:any){
+ let path:[number,number][]=[],lastGoal='',lastPos='',stuck=0;
+ const CELL=4;
+ return (_f:number)=>{
+  rt.input.held.clear();
+  const heart=rt.instances.find((i:any)=>i.live&&i.object.name==='obj_heart');
+  if(!heart)return;
+  const jack=rt.instances.find((i:any)=>i.live&&i.object.name==='obj_ghosthouse_jackolantern_merciful');
+  if(jack){
+   if(jack.x>heart.x+4)rt.input.held.add(39);else if(jack.x<heart.x-4)rt.input.held.add(37);
+   if(jack.y>heart.y+4)rt.input.held.add(40);else if(jack.y<heart.y-4)rt.input.held.add(38);
+   return;
+  }
+  const keys=rt.instances.filter((i:any)=>i.live&&i.object.name==='obj_ghosthouse_key');
+  const exits=rt.instances.filter((i:any)=>i.live&&i.object.name==='obj_ghosthouse_exit');
+  const target=keys.length?keys.slice().sort((a:any,b:any)=>Math.hypot(a.x-heart.x,a.y-heart.y)-Math.hypot(b.x-heart.x,b.y-heart.y))[0]:exits[0];
+  if(!target)return;
+  const tb=bbox(rt.bank,target),tx0=tb?(tb.left+tb.right)/2:target.x,ty0=tb?(tb.top+tb.bottom)/2:target.y;
+  const pos=`${Math.round(heart.x)},${Math.round(heart.y)}`;
+  stuck=pos===lastPos?stuck+1:0;lastPos=pos;
+  const locks=rt.instances.filter((i:any)=>i.live&&i.object.name==='obj_ghosthouse_lock').length;
+  const goalKey=`${target.id}:${keys.length}:${locks}`;
+  if(goalKey!==lastGoal||!path.length||stuck>20){
+   lastGoal=goalKey;stuck=0;
+   const solidDef=rt.instances.find((i:any)=>i.live&&i.object.name==='obj_battlesolid')?.object;
+   const solids=solidDef?rt.instances.filter((i:any)=>i.live&&isA(i.object,solidDef)).map((s:any)=>({s,b:bbox(rt.bank,s)})):[];
+   const hb=bbox(rt.bank,heart),hw=hb?hb.right-hb.left:10,hh=hb?hb.bottom-hb.top:10;
+   const ox=heart.x,oy=heart.y,gx=Math.round((tx0-ox)/CELL),gy=Math.round((ty0-oy)/CELL);
+   const key=(x:number,y:number)=>`${x},${y}`,blocked=new Map<string,boolean>();
+   const free=(cx:number,cy:number)=>{
+    const px=ox+cx*CELL,py=oy+cy*CELL;
+    if(px<16||px>624||py<8||py>380)return false;
+    const k=key(cx,cy),hit=blocked.get(k);if(hit!==undefined)return !hit;
+    heart.x=px;heart.y=py;
+    let bad=false;
+    for(const {s,b} of solids){
+     if(b&&(px+hw<b.left||px-hw>b.right||py+hh<b.top||py-hh>b.bottom))continue;
+     if(instancesMeet(rt.bank,heart,s)){bad=true;break;}
+    }
+    blocked.set(k,bad);return !bad;
+   };
+   const parent=new Map<string,string|null>([['0,0',null]]),q:[number,number][]=[[0,0]];
+   let best=[0,0],bestD=Math.hypot(gx,gy),found:string|null=null;
+   try{
+    while(q.length&&parent.size<12000){
+     const [cx,cy]=q.shift()!,d=Math.hypot(gx-cx,gy-cy);
+     if(d<bestD){bestD=d;best=[cx,cy];}
+     if(d<=2){found=key(cx,cy);break;}
+     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=cx+dx,ny=cy+dy,nk=key(nx,ny);
+      if(parent.has(nk)||!free(nx,ny))continue;
+      parent.set(nk,key(cx,cy));q.push([nx,ny]);
+     }
+    }
+   }finally{heart.x=ox;heart.y=oy;}
+   const end=found??key(best[0],best[1]);const rev:[number,number][]=[];
+   for(let cur:string|null=end;cur&&cur!=='0,0';cur=parent.get(cur)??null){const [px,py]=cur.split(',').map(Number);rev.push([ox+px*CELL,oy+py*CELL]);}
+   path=rev.reverse();
+  }
+  while(path.length>1&&Math.hypot(path[0][0]-heart.x,path[0][1]-heart.y)<CELL)path.shift();
+  const [tx,ty]=path[0]??[tx0,ty0];
+  if(tx>heart.x+1.5)rt.input.held.add(39);else if(tx<heart.x-1.5)rt.input.held.add(37);
+  if(ty>heart.y+1.5)rt.input.held.add(40);else if(ty<heart.y-1.5)rt.input.held.add(38);
+ };
 }

@@ -1157,3 +1157,47 @@ New scripts go in `tools/oracle-scripts.mjs`.
   Hammer engine, practice flows, Pink and Flowery) and a Chromium smoke check on `dist-pages/play/` all passed.
 - Left alone: F21 (`snd_bomb` at 0.7 instead of 0.49 in NEO). The comparison runs on this project's runtime, so a fault of the runtime itself
   would not show. Drawing was not compared. Frame-by-frame native recordings remain Windows-only.
+
+### 19r. Remaining Chapter 5 encounters (2026-12-29)
+
+- Unlocked all remaining seven Chapter 5 bosses on the compiled Chapter 5 pipeline (`src/remake/host/source-battle.ts`, `encounters.ts`,
+  `source-practice.ts`, `tools/gml-compiler/chapter5.json`):
+  - `ch5-206` Netskie (`room_dw_cliff_netskieclimb`, `rakuichi_buster_wip`, `flag[9]=1`, 4 practice patterns)
+  - `ch5-207` Terakota (`room_dw_fcastle_terracotta_encounter`, `rakuichi_buster_wip`, `flag[9]=1`, 5 practice patterns)
+  - `ch5-220` Aqua (`room_dw_garden_aqua`, solo Kris `[1]`, `special: 3`, `miniboss_new_section_idea_wip`, increments `tempflag[51]`, 4 practice patterns)
+  - `ch5-221` Orange & Green (`room_dw_fcastle_green_orange_battle`, `special: 3`, `miniboss_new_section_idea_wip`, 4 practice patterns including both finales)
+  - `ch5-222` Blue & Yellow (`room_dw_fcastle_yellowjail`, `special: 3`, `miniboss_new_section_idea_wip`, 4 courtroom trial cases playable to victory, 4 practice patterns)
+  - `ch5-223` Seth & Aqua (`room_dw_cliff_sethaqua_battle`, `special: 3`, `miniboss_new_section_idea_wip`, 8 practice patterns)
+  - `ch5-229` Netskie Foxhunt ambush (`room_dw_fcastle_foxhunt`, `rakuichi_buster_wip`, `flag[9]=1`, 5 practice patterns including Fox & Aqua knife fan)
+- Fixed four real compiler/runtime/UI issues surfaced during strict-mode and browser testing:
+  1. `startSourceBattle` set `global.encounterno` before `scr_gamestart`, which overwrote it to `1`; moved it after `scr_gamestart_chapter_override`
+     so multi-encounter checks (`220`, `222`, `223`, `229`) activate their real variants (`obj_aqua_enemy` Seth mode, `obj_netskie_enemy` Foxhunt ambush, `obj_yellow_trial_manager` menus).
+  2. `tools/compile-chapter.mjs` and `tools/build-remake-assets.mjs` missed non-`snd_`-prefixed sounds (`punch_ish_1`) and numeric sound IDs passed
+     indirectly via `c_customfunc` / `scr_script_delayed` (`snd_flowery_voiceclip_with_your_powers_combined`, `snd_flowery_voiceclip_hoo`, `snd_whack_absurdlyloud`).
+  3. Added `rakuichi_buster_wip` to `tools/build-assets.mjs` and `tools/build-pages.mjs`, and faded `g.batmusic[3] ?? g.batmusic[1]` in `obj_endbattle` (for `ch5-222`).
+  4. `BossDeck` selection now calls `updateControls()` synchronously in `src/main.ts`, preventing a 1-frame stale practice dropdown when switching bosses.
+- Verification: `tsc --noEmit`, `npm run test:tools` (55/55), `tests/remake-encounters.test.ts`, `tests/preparation-party.test.ts`,
+  all 22 `tests/source-battles.test.ts` tests (strict-mode victory + zero missing sprites/sounds + all 9 practice suites + defeat/retry + music),
+  and all 20 Playwright tests in `source-battles.spec.ts` & `new-boss-practice.spec.ts` (with all 7 new boss screenshots visually inspected).
+
+### 19s. Remaining Chapter 4 encounters (2026-12-29)
+
+- Unlocked all five remaining Chapter 4 bosses on the compiled Chapter 4 pipeline (`tools/gml-compiler/chapter4.json`,
+  `src/remake/host/source-battle.ts`, `encounters.ts`, `source-practice.ts`) while keeping `ch4-160` Hammer of Justice untouched on its
+  hand-ported `chapter4-bosses` + `CanvasGraphics` path (`src/main.ts` routes dynamically via `resolveSourceSetup(record.id)`):
+  - `ch4-174` Jackenstein (`room_dw_church_jackenstein`, `special: 3`, `pumpkin_boss`, 11 practice patterns covering Ghost Houses I-IX, Unleash chase, and Final Ghost House)
+  - `ch4-175` Titan (`room_battletest` so `obj_titan_enemy` spawns `obj_titan_platform`, `special: 1`, `titan_battle` + `mus_knightthought` + `oldman_helps_out`, `victoryRoom: 'room_dw_churchc_insidetitan'`, 11 practice patterns)
+  - `ch4-177` Titan Spawn (`room_dw_churchc_titanclimb1_post`, `titan_spawn`, 3 practice patterns)
+  - `ch4-178` Lanino & Elnina Dojo rematch (`room_dw_castle_dojo`, `special: 3`, `battle`, `flag[35/37/38/61] = 1`, 6 practice patterns)
+  - `ch4-183` HolywaterCooler / Miss Mizzle (`room_dw_church_holywatercooler`, `ch4_battle`, 4 practice patterns)
+- Compiler and runtime gaps fixed during strict-mode playtesting:
+  1. `tools/compile-chapter.mjs`: expanded `spriteSources` to track variable names passed as `args[0]` to `draw_sprite*` / `sprite_get_*`
+     (capturing Lanino & Elnina rematch's numeric body-part sprite IDs: `head`, `chest`, `hairtufts`, `leftarm`, `lefthand`, `legs`, `rightarm`, `shoulders`, `skirt`, `waist`).
+  2. `tools/gml-compiler/constants.mjs`: added `audio_falloff_*` constants (`audio_falloff_linear_distance`, etc.).
+  3. `src/remake/gm/runtime.ts` & `src/remake/source/chapter.ts`: initialized standard GameMaker built-in instance fields `persistent` and
+     `path_index`/`path_speed`/`path_position`/`path_positionprevious`/`path_scale`/`path_orientation`/`path_endaction` (fixing `scr_doom` in `ch4-178` and `obj_gh_fireball_square` in `ch4-174`).
+  4. `src/remake/gm/collision.ts`: implemented precise pixel-mask `lineMeets` (Liang-Barsky clip + 0.5px mask sampling), fixing `collision_line` against precise masks when `obj_ghosthouse_jackolantern` catches the heart.
+  5. `src/remake/gm/paths.ts`, `src/remake/source/engine.ts`, `drawing.ts`, `layers.ts`, `sound.ts`: added `path_clear_points`, `path_get_point_x/y`, `logn`, `os_get_region`, `colour_get_red/green/blue`, `draw_triangle_color/colour`, `surface_get_target`, `draw_tilemap`, `audio_listener_position` tracking, `audio_listener_orientation`, `audio_falloff_set_model`, and distance-attenuated `audio_play_sound_at`.
+  6. `src/remake/host/source-battle.ts`: expanded `global.tempflag` to 128 slots so Jackenstein's `tempflag[100]` (`ScaredyCat` unlock check) stays in bounds.
+  7. `src/remake/host/engine.ts`: compiled `obj_endbattle` completion now uses `this.battleResult()` so `ch4-178` Dojo defeat (`flag[36] === 1`) reports `'defeat'` without entering `room_gameover`.
+  8. `tools/build-assets.mjs` & `tools/build-pages.mjs`: included `pumpkin_boss`, `titan_battle`, `titan_spawn`, `ch4_battle`, `mus_knightthought`, `oldman_helps_out` and merged `compiled.music` from both Chapter 4 and Chapter 5.

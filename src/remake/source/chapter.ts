@@ -34,7 +34,7 @@ const REPLACED:Readonly<Record<string,Replacement>>={
 
 export function installChapter(rt:GmRuntime,code:ChapterCode):SourceChapter{
  const objects:Record<string,GmObjectDef>={},scripts:Record<string,Fn>={};
- for(const [index,name,,sprite,mask,depth,visible] of code.objects)objects[name]={name,index,sprite:sprite||undefined,mask:mask||undefined,depth,visible:!!visible};
+ for(const [index,name,,sprite,mask,depth,visible,pers] of code.objects)objects[name]={name,index,sprite:sprite||undefined,mask:mask||undefined,depth,visible:!!visible,persistent:!!pers};
  for(const [,name,parent] of code.objects)if(parent)objects[name].parent=objects[parent];
  const names={sprites:code.spriteNames,sounds:code.soundNames,objects:code.objectNames},R=createLanguage(rt,objects,names),B=createEngine(rt,R,names,scripts,code.tilesets,code.curves);
  B.objectByName=(name:string)=>objects[name];
@@ -53,10 +53,9 @@ export function installChapter(rt:GmRuntime,code:ChapterCode):SourceChapter{
  }
  rt.globals.__shaderNames=code.shaderNames;
  const scope={} as Value;for(const f of built.initial)f(scope,scope);
- const persistent=new Set(code.objects.filter(r=>r[7]).map(r=>objects[r[1]]));
  const enterRoom=(name:string)=>{
   const room=built.rooms?.[name];if(!room)return false;
-  rt.changeRoom({name,width:room.width,height:room.height},i=>'persistent' in i?R.t(i.persistent):persistent.has(i.object),room.instances.map(([object,x,y,depth,xscale,yscale,angle,blend,frame,speed,variables])=>({object,x,y,place:i=>{
+  rt.changeRoom({name,width:room.width,height:room.height},i=>R.t(i.persistent),room.instances.map(([object,x,y,depth,xscale,yscale,angle,blend,frame,speed,variables])=>({object,x,y,place:i=>{
    i.depth=depth;i.imageXscale=xscale;i.imageYscale=yscale;i.imageAngle=angle;i.imageBlend=blend;i.imageIndex=frame;i.imageSpeed=speed;variables?.(i,i);
   }})),()=>B.enterRoom(room.tiles));
   return true;

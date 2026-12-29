@@ -20,6 +20,9 @@ export class GmPaths{
  setPrecision(id:number,precision:number){this.edit(id,p=>{p.precision=Math.max(1,Math.min(8,Math.trunc(precision)));});}
  setClosed(id:number,closed:boolean){this.edit(id,p=>{p.closed=closed;});}
  addPoint(id:number,x:number,y:number,speed:number){this.edit(id,p=>p.points.push(point(x,y,speed)));}
+ clearPoints(id:number){this.edit(id,p=>{p.points.length=0;});}
+ getPointX(id:number,index:number){return this.paths.get(id)?.points[Math.trunc(index)]?.x??0;}
+ getPointY(id:number,index:number){return this.paths.get(id)?.points[Math.trunc(index)]?.y??0;}
  private geometry(id:number){
   const p=this.paths.get(id);if(!p||!p.dirty)return p;p.nodes=[];p.length=0;p.dirty=false;
   const add=(v:Point)=>p.nodes.push({...v,l:0});

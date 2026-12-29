@@ -118,7 +118,7 @@ export function createDrawing(rt:GmRuntime,R:Language):Record<string,Value>{
   draw_line:(_s,_o,x1,y1,x2,y2)=>rt.drawLine(num(x1),num(y1),num(x2),num(y2)),draw_line_width:(_s,_o,x1,y1,x2,y2,w)=>rt.drawLine(num(x1),num(y1),num(x2),num(y2),num(w)),
   draw_line_color:(_s,_o,x1,y1,x2,y2,a,b)=>rt.drawLineColor(num(x1),num(y1),num(x2),num(y2),num(a),num(b)),draw_line_width_color:(_s,_o,x1,y1,x2,y2,w,a)=>colored(a,d.alpha,()=>rt.drawLine(num(x1),num(y1),num(x2),num(y2),num(w))),
   draw_circle:(_s,_o,x,y,r,out)=>rt.drawCircle(num(x),num(y),num(r),t(out)),draw_circle_color:(_s,_o,x,y,r,a,b,out)=>{if(t(out))colored(b,d.alpha,()=>rt.drawCircle(num(x),num(y),num(r),true));else rt.drawCircleColor(num(x),num(y),num(r),num(a),num(b));},
-  draw_ellipse:(_s,_o,x1,y1,x2,y2,out)=>rt.drawEllipse(num(x1),num(y1),num(x2),num(y2),t(out)),draw_triangle:(_s,_o,a,b,c,e,f,g,out)=>rt.drawTriangle(num(a),num(b),num(c),num(e),num(f),num(g),t(out)),draw_point:(_s,_o,x,y)=>rt.drawRect(num(x),num(y),num(x),num(y)),
+  draw_ellipse:(_s,_o,x1,y1,x2,y2,out)=>rt.drawEllipse(num(x1),num(y1),num(x2),num(y2),t(out)),draw_triangle:(_s,_o,a,b,c,e,f,g,out)=>rt.drawTriangle(num(a),num(b),num(c),num(e),num(f),num(g),t(out)),draw_triangle_color:(_s,_o,x1,y1,x2,y2,x3,y3,c1,c2,c3,out)=>{if(t(out))colored(c1,d.alpha,()=>rt.drawTriangle(num(x1),num(y1),num(x2),num(y2),num(x3),num(y3),true));else rt.drawTriangleColor(num(x1),num(y1),num(x2),num(y2),num(x3),num(y3),num(c1),num(c2),num(c3));},draw_point:(_s,_o,x,y)=>rt.drawRect(num(x),num(y),num(x),num(y)),
   draw_healthbar:(_s,_o,x1,y1,x2,y2,amount,back,min,max,dir,showBack,border)=>{
    const p=Math.max(0,Math.min(100,num(amount)))/100,mix=(sh:number)=>Math.round(((min>>sh)&255)+(((max>>sh)&255)-((min>>sh)&255))*p),color=mix(0)|(mix(8)<<8)|(mix(16)<<16);
    if(t(showBack))colored(back,d.alpha,()=>rectangle(x1,y1,x2,y2,false));if(t(border)&&t(showBack))colored(0,d.alpha,()=>rectangle(x1,y1,x2,y2,true));
@@ -129,7 +129,7 @@ export function createDrawing(rt:GmRuntime,R:Language):Record<string,Value>{
   // Surfaces: -1 is the application surface.
   surface_create:(_s,_o,w,h)=>{const id=surfaces().create(num(w),num(h));sizes.set(id,{width:Math.ceil(num(w)),height:Math.ceil(num(h))});return id;},
   surface_exists:(_s,_o,id)=>num(id)===-1?false:typeof id==='number'&&surfaces().exists(id),surface_free:(_s,_o,id)=>{if(typeof id==='number'&&surfaces().exists(id)){surfaces().free(id);sizes.delete(id);}},
-  surface_get_width:(_s,_o,id)=>size(id).width,surface_get_height:(_s,_o,id)=>size(id).height,surface_set_target:(_s,_o,id)=>{targets.push(num(id));surfaces().target(num(id));return true;},
+  surface_get_width:(_s,_o,id)=>size(id).width,surface_get_height:(_s,_o,id)=>size(id).height,surface_get_target:()=>targets.at(-1)??-1,surface_set_target:(_s,_o,id)=>{targets.push(num(id));surfaces().target(num(id));return true;},
   surface_reset_target:()=>{targets.pop();surfaces().target(targets.at(-1)??null);return true;},surface_resize:(_s,_o,id,w,h)=>{if(num(id)!==-1){surfaces().resize(num(id),num(w),num(h));sizes.set(num(id),{width:num(w),height:num(h)});}},
   surface_copy:(_s,_o,to,x,y,from)=>surfaces().copy(num(to),num(x),num(y),num(from)===-1?null:num(from)),
   draw_surface:(_s,_o,id,x,y)=>surfaceExt(id,x,y,1,1,0,0xffffff,d.alpha),draw_surface_ext:(_s,_o,id,x,y,xs,ys,a,c,al)=>surfaceExt(id,x,y,xs,ys,a,c,al),
@@ -155,7 +155,7 @@ export function createDrawing(rt:GmRuntime,R:Language):Record<string,Value>{
  };
  const targets:number[]=[];
  const clear=(color:number,alpha:number)=>{if(targets.length)surfaces().clear(color,alpha);else colored(color,alpha,()=>rt.drawRect(rt.view.x,rt.view.y,rt.view.x+rt.view.width,rt.view.y+rt.view.height));};
- calls.draw_rectangle_colour=calls.draw_rectangle_color;calls.draw_text_colour=calls.draw_text_color;calls.draw_vertex_colour=calls.draw_vertex_color;
+ calls.draw_rectangle_colour=calls.draw_rectangle_color;calls.draw_text_colour=calls.draw_text_color;calls.draw_vertex_colour=calls.draw_vertex_color;calls.draw_triangle_colour=calls.draw_triangle_color;
  calls.ossafe_d_sprite_part_ext=calls.draw_sprite_part_ext;
  /** The state one instance's Draw leaves behind when it fails must not reach the next frame. */
  const resetState=()=>{fog=null;writeRgb=true;blendMode=0;rt.gfx?.colorWrite?.(true);rt.gfx?.alphaWrite?.(true);rt.gfx?.blendMode?.('normal');rt.gfx?.alphaTest?.(false);rt.gfx?.surfaceTarget?.(null);targets.length=0;if(shader){shader=null;sendShader();}};

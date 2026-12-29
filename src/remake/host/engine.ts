@@ -222,7 +222,7 @@ export class EngineBattle{
   const room=rt.pendingRoom;
   if(room==='battle_end'&&!this.ending)this.end(this.battleResult());
   if(this.source&&!this.ending){
-   if(rt.exists(endBattle))this.end('victory');
+   if(rt.exists(endBattle))this.end(this.battleResult());
    // Some battles hand over to a scene outside the battle: reaching it is the win.
    else if(room!==null&&room===this.source.setup.victoryRoom){this.end('victory');rt.pendingRoom=null;this.outcome='victory';}
    // The fight goes on in another room (Flowery's climb).
