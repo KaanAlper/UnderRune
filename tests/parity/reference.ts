@@ -114,7 +114,7 @@ export function loadResources(chapter:number):ResourceIndex{
 }
 /** The runtime's own fields on an instance (its built-ins are stored under names starting with $); every other own
  * property is a GML instance variable. */
-const RUNTIME_FIELDS=new Set(['path_index','path_speed','path_position','path_positionprevious','path_scale','path_orientation','path_endaction','path_xstart','path_ystart','outsideRoom','xprevious','yprevious','xstart','ystart','imageAngle','imageBlend','mask','visible','live','frameCount','layerEntry','alarm','id','object']);
+const RUNTIME_FIELDS=new Set(['path_index','path_speed','path_position','path_positionprevious','path_scale','path_orientation','path_endaction','path_xstart','path_ystart','outsideRoom','xprevious','yprevious','xstart','ystart','imageAngle','imageBlend','mask','visible','persistent','live','frameCount','layerEntry','alarm','id','object']);
 /** Whether a remake value stands for the reference's value: numbers within GML's tolerance, booleans as 0/1,
  * resource names as their numbers, objects and instances as their indices and ids, arrays element by element. */
 function sameValue(ours:unknown,ref:unknown,res:ResourceIndex,gone:(id:number)=>boolean=()=>false):boolean{

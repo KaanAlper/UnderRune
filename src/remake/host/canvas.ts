@@ -492,6 +492,21 @@ export class CanvasGraphics implements GmGraphics{
   }
   if(right>left&&bottom>top)this.dirtySurfaces.add(id);
  }
+ surfaceCopyPart(id:number,x:number,y:number,source:number|null,xs:number,ys:number,ws:number,hs:number){
+  const target=this.surfaces.get(id);if(!target)throw Error('Missing surface');
+  if(source!==null)this.flushCircles(source);
+  this.pendingTiles.delete(id);this.pendingCircles.delete(id);this.surfacePeriod.delete(id);this.clearedZero.delete(id);
+  const w=Math.trunc(ws),h=Math.trunc(hs);if(w<=0||h<=0)return;
+  const src=source===null?this.screen.getImageData(0,0,this.screen.canvas.width,this.screen.canvas.height):this.pixels(source),dst=this.pixels(id),data=src===dst?src.data.slice():src.data;
+  const dx=Math.trunc(x),dy=Math.trunc(y),sx0=Math.trunc(xs),sy0=Math.trunc(ys);
+  const ox=Math.max(0,-dx,-sx0),oy=Math.max(0,-dy,-sy0),rw=Math.min(w,dst.width-dx,src.width-sx0)-ox,rh=Math.min(h,dst.height-dy,src.height-sy0)-oy;
+  if(rw<=0||rh<=0)return;
+  for(let r=0;r<rh;r++){
+   const di=((dy+oy+r)*dst.width+dx+ox)*4,si=((sy0+oy+r)*src.width+sx0+ox)*4;
+   dst.data.set(data.subarray(si,si+rw*4),di);
+  }
+  this.dirtySurfaces.add(id);
+ }
  surfaceDraw(id:number,x:number,y:number,alpha:number,blend=0xffffff){
   const surface=this.surfaces.get(id);if(!surface)throw Error('Missing surface');
   // The game's presentation target is opaque and filled black every frame. Normal/add visible RGB matches

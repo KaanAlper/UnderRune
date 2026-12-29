@@ -9,9 +9,9 @@ import {loadSprites} from './parity/reference';
 import {chapter3StartStats} from '../src/remake/deltarune/chapter3';
 
 beforeAll(()=>setSourceText(chapterText(3)));
-it('unlocks only the verified first weather battle, with the rematch still gated',()=>{
+it('unlocks both Chapter 3 weather encounters: hand-ported first battle and compiled rematch',()=>{
  expect(sourceEncounter('ch3-113')).toMatchObject({party:[1,2,3],hp:8880,attack:12,defense:0,practice:true});
- expect(sourceEncounter('ch3-141')).toBeUndefined();
+ expect(sourceEncounter('ch3-141')).toMatchObject({party:[1,2,3],hp:4440,attack:11,defense:0,practice:true});
 });
 it('uses the original two enemy slots, party positions, ACTs and rank thresholds',()=>{
  const rt=new GmRuntime(loadSprites(3));rt.globals.chapter=3;

@@ -130,6 +130,7 @@ async function launchRemake(record:EncounterRecord,loadout:Loadout){
   remake=publicPractice?createPracticeBattle(remakeAssets.bank,equipment!.chapters[record.chapter],loadout,record.id,pattern,seed,{development:devUnlock,neoHost,chapterHost,chapterCode,attach}):new EngineBattle(remakeAssets.bank,equipment!.chapters[record.chapter],loadout,record.id,seed,{development:devUnlock,neoHost,chapterHost,chapterCode,attach,scoring:publicMode,rage:chosenRoute?.rage??false,gameOvers:gameOvers.get(record.id)??0,secretBossAttempts:prefs.fought.includes(record.id)?1:0,session:sessions.get(record.id)});input.setConfirmReleaseMode(chosenRoute?.confirmRelease??'logical');{const gfx=new (chapterCode?SourceGraphics:CanvasGraphics)(remakeCtx,remakeAssets.draw,remake.rt.view);remake.rt.gfx=gfx;setHudMeasure(text=>gfx.textWidth('fnt_mainbig',text));}remakePressed.clear();remakeReleased.clear();
   remakeView=new BattleView(remakeCtx,remakeAssets.draw);remakeMenu=false;
   if(!(remake instanceof EngineBattle)&&!chapterCode)attachAudio(remake.rt);
+  if(chapterCode)remake.step();
   renderRemakeFrame();remakeTick=0;transition('remake');
  }catch(e){if(sceneWork.current(token)){audio.stop();throw e;}}finally{if(remakeLoad===token)remakeLoad=null;if(sceneWork.finish(token)){busy=false;loading.hidden=true;input.clear();clock.reset();}}
 }

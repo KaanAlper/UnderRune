@@ -47,6 +47,15 @@ const playable:readonly SourceEncounter[]=[
  {id:'ch3-115',chapter:3,name:'Roaring Knight',party:[1,2,3],hp:7300,attack:40,defense:0,music:'knight',practice:true},
  // First weather duo fight; original introduction, choices and the 99-TV ending are accepted.
  {id:'ch3-113',chapter:3,name:'Lanino & Elnina',party:[1,2,3],hp:8880,attack:12,defense:0,music:'battle',practice:true},
+ // Chapter 3's own compiled battle code (source-battle.ts).
+ {id:'ch3-114',chapter:3,name:'Rouxls',party:[1,2,3],hp:1,attack:10,defense:0,music:'rouxls_battle',practice:true},
+ {id:'ch3-121',chapter:3,name:'Tenna',party:[1,2,3],hp:5500,attack:13,defense:0,music:'tenna_battle',practice:true},
+ {id:'ch3-133',chapter:3,name:'Tenna',party:[1,2,3],hp:5500,attack:13,defense:0,music:'board_4_challenge',practice:true},
+ {id:'ch3-134',chapter:3,name:'Shadowguy & Tenna',party:[1,2,3],hp:340,attack:11,defense:0,music:'board_4_challenge',practice:true},
+ {id:'ch3-135',chapter:3,name:'Zapper & Tenna',party:[1,2,3],hp:421,attack:11,defense:0,music:'board_4_challenge',practice:true},
+ {id:'ch3-141',chapter:3,name:'Lanino & Elnina',party:[1,2,3],hp:4440,attack:11,defense:0,music:'battle',practice:true},
+ {id:'ch3-mantle',chapter:3,name:'ERAM',party:[1],hp:30,attack:0,defense:0,music:'nightmare_boss_heavy',practice:false},
+ {id:'ch3-susiezilla',chapter:3,name:'Susiezilla: Tenna',party:[2],hp:2,attack:0,defense:0,music:'minigame_kart',practice:false},
  {id:'ch4-160',chapter:4,name:'Hammer of Justice',party:[2],hp:1350,attack:14,defense:0,music:'ch4_extra_boss',practice:true},
  // Chapter 4's own compiled battle code (source-battle.ts).
  {id:'ch4-174',chapter:4,name:'Jackenstein',party:[1,2,3],hp:1350,attack:14,defense:0,music:'pumpkin_boss',practice:true},

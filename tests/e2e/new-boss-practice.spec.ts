@@ -1,6 +1,12 @@
 import {test,expect} from '@playwright/test';
 for(const [chapter,id,name,count] of [
  [3,'ch3-113','Lanino & Elnina',14],
+ [3,'ch3-114','Rouxls (Ch3)',4],
+ [3,'ch3-121','Tenna',10],
+ [3,'ch3-133','Tenna (Board 4)',1],
+ [3,'ch3-134','Shadowguy & Tenna',4],
+ [3,'ch3-135','Zapper & Tenna',1],
+ [3,'ch3-141','Lanino & Elnina (Rematch)',6],
  [4,'ch4-160','Hammer of Justice',19],
  [4,'ch4-174','Jackenstein',11],
  [4,'ch4-175','Titan',11],

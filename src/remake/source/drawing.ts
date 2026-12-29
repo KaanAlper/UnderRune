@@ -96,7 +96,7 @@ export function createDrawing(rt:GmRuntime,R:Language):Record<string,Value>{
    const id=surfaces().create(num(w),num(h));targets.push(id);surfaces().target(id);surfaces().clear(0,0);part(v,own(s,f),l,tp,w,h,0,0);targets.pop();surfaces().target(targets.at(-1)??null);
    const n=surfaces().capture(id,0,0,Math.ceil(num(w)),Math.ceil(num(h)),0,0);sprite(n,0,x,y,xs,ys,angle,c,a);surfaces().deleteSprite(n);surfaces().free(id);
   },
-  surface_copy_part:()=>{throw Error('surface_copy_part is not supported');},
+  surface_copy_part:(_s,_o,to,x,y,from,xs,ys,ws,hs)=>{surfaces().copyPart?.(num(to),num(x),num(y),num(from)===-1?null:num(from),num(xs),num(ys),num(ws),num(hs));},
   draw_sprite_stretched:(s,o,v,f,x,y,w,h)=>calls.draw_sprite_stretched_ext(s,o,v,f,x,y,w,h,0xffffff,d.alpha),
   draw_sprite_stretched_ext:(s,_o,v,f,x,y,w,h,c,a)=>{const q=data(v);if(!q)return;const xs=w/q.width,ys=h/q.height;sprite(v,own(s,f),x+q.originX*xs,y+q.originY*ys,xs,ys,0,c,a);},
   draw_sprite_tiled:(s,o,v,f,x,y)=>calls.draw_sprite_tiled_ext(s,o,v,f,x,y,1,1,0xffffff,d.alpha),

@@ -23,7 +23,7 @@ import {chapter3StartStats} from '../deltarune/chapter3';
 import {chapter4StartStats} from '../deltarune/chapter4';
 import {withHook} from '../deltarune/rules';
 /** Globals a retry keeps because the game keeps them outside its save (or returns without scr_tempload). */
-const SESSION_GLOBALS=['knight_battle_losses','elninalosscount','justice_reached_25_first_time','justice_reached_50_first_time','justice_reached_75_first_time','justice_attacked_twice','justice_healed','justice_rudebuster','justice_item','justice_attempts'] as const;
+const SESSION_GLOBALS=['knight_battle_losses','shadow_mantle_losses','elninalosscount','justice_reached_25_first_time','justice_reached_50_first_time','justice_reached_75_first_time','justice_attacked_twice','justice_healed','justice_rudebuster','justice_item','justice_attempts'] as const;
 export type Session={globals:Record<string,unknown>;flags:Record<number,number>;tempflags?:number[]};
 import type {installNeoHost} from './neo';
 import type {installChapter2BossHost} from './chapter2-bosses';
@@ -115,7 +115,7 @@ export class EngineBattle{
   rt.globals.chapter=encounter.chapter;options.attach?.(rt);
   if(sourceSetup){
    if(!options.chapterCode)throw Error(`Load the Chapter ${encounter.chapter} battle code before starting this battle.`);
-   const chapter=startSourceBattle(rt,options.chapterCode,encounter,sourceSetup,loadout,{tempflags:options.session?.tempflags,gameOvers:options.gameOvers??0});
+   const chapter=startSourceBattle(rt,options.chapterCode,encounter,sourceSetup,loadout,{tempflags:options.session?.tempflags,gameOvers:options.gameOvers??0,globals:options.session?.globals});
    this.source={chapter,setup:sourceSetup};
    this.scoring=options.scoring&&!options.development?new BattleRunTracker(id,loadout,rt.globals,undefined,{storyDepartures:true}):null;
    this.bag=[...rt.globals.item];return;
@@ -183,6 +183,7 @@ export class EngineBattle{
   const g=this.rt.globals;
   if(this.outcome)return this.outcome;
   if(this.ending==='defeat')return isGameOverRoom(this.rt.room.name)?'game over':'defeat';
+  if(this.source?.setup.startRoom)return 'battle';
   if(g.myfight===0)return 'command';
   if(g.myfight===1)return 'attack';
   if(g.myfight===3)return 'act';
@@ -222,10 +223,12 @@ export class EngineBattle{
   const room=rt.pendingRoom;
   if(room==='battle_end'&&!this.ending)this.end(this.battleResult());
   if(this.source&&!this.ending){
+   const customOutcome=room!==null?this.source.setup.roomOutcome?.(room,g)??null:null;
    if(rt.exists(endBattle))this.end(this.battleResult());
+   else if(customOutcome){this.end(customOutcome);rt.pendingRoom=null;this.outcome=customOutcome;}
    // Some battles hand over to a scene outside the battle: reaching it is the win.
    else if(room!==null&&room===this.source.setup.victoryRoom){this.end('victory');rt.pendingRoom=null;this.outcome='victory';}
-   // The fight goes on in another room (Flowery's climb).
+   // The fight goes on in another room (Flowery's climb, Susiezilla restart).
    else if(room!==null&&this.source.chapter.enterRoom(room))rt.pendingRoom=null;
    // The game over's rooms are the shared ones, which Chapter 5 keeps as Chapter 4 has them.
    else if(isGameOverRoom(room)){this.source.chapter.resetDrawing();g.chapter=Math.min(4,g.chapter);}

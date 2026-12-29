@@ -5,6 +5,7 @@ import {availableEncounters,sourceEncounter} from '../src/remake/host/encounters
 import {installChapter2BossHost} from '../src/remake/host/chapter2-bosses';
 import {installChapter3BossHost} from '../src/remake/host/chapter3-bosses';
 import {installChapter4BossHost} from '../src/remake/host/chapter4-bosses';
+import {resolveSourceSetup} from '../src/remake/host/source-battle';
 import {installNeoHost} from '../src/remake/host/neo';
 import {setSourceText} from '../src/remake/host/text';
 import {GmRuntime} from '../src/remake/gm/runtime';
@@ -17,7 +18,8 @@ import {practicePatterns} from '../src/remake/host/practice';
 const gear={id:0,name:'Default',description:'',attack:0,defense:0,magic:0,allowed:[1,2,3,4]};
 const equipment:EquipmentSource={weapons:[gear],armors:[gear],items:[],bagCapacity:12};
 // Variants are public sourceEncounter routes, but deliberately share their parent menu card.
-const encounters=[...([1,2,3,4].flatMap(availableEncounters)),...['ch2-61-weird','ch2-82-weird'].map(id=>sourceEncounter(id)!)];
+// Hand-ported battles only: compiled chapter battles run the original setup code itself, and source-battles.test.ts plays each to victory.
+const encounters=[...([1,2,3,4].flatMap(availableEncounters)),...['ch2-61-weird','ch2-82-weird'].map(id=>sourceEncounter(id)!)].filter(e=>!resolveSourceSetup(e.id));
 const fields=['monstername','monstermaxhp','monsterhp','monsterat','monsterdf'] as const;
 
 describe('public boss launch contracts (real chapter resources)',()=>{

@@ -60,6 +60,7 @@ if (compiledInfo) {
 const spriteFonts = {damagefont: {sprite: 'spr_numbersfontbig', map: '0123456789', proportional: true, sep: 0}, hpfont: {sprite: 'spr_numbersfontsmall', map: '0123456789-+', proportional: false, sep: 2}};
 // From Chapter 2, mercy is shown in gold digits (global.damagefontgold).
 if (chapter >= 2) spriteFonts.damagefontgold = {sprite: 'spr_numbersfontbig_gold', map: '0123456789+-%', proportional: true, sep: 0};
+if (chapter === 3) spriteFonts.tvlandfont = {sprite: 'spr_tvlandfont', map: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ.?!:…abcdefghijklmnopqrstuvwxyz1234567890', proportional: false, sep: 1};
 if (chapter === 5) {
   spriteFonts.damagefontgold.map = '0123456789+-%/F$';
   spriteFonts.damagefontpink = {sprite: 'spr_numbersfontbig_pink', map: '0123456789+-%/P$', proportional: true, sep: 0};

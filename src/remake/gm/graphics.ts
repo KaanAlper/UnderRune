@@ -59,6 +59,8 @@ export interface GmGraphics{
  surfaceDraw?(id:number,x:number,y:number,alpha:number,blend?:number):void;
  /** Copy raw pixels without blending. A null source denotes the application screen. */
  surfaceCopy?(id:number,x:number,y:number,source:number|null):void;
+ /** Copy a rectangular region of raw pixels without blending. A null source denotes the application screen. */
+ surfaceCopyPart?(id:number,x:number,y:number,source:number|null,xs:number,ys:number,ws:number,hs:number):void;
  /** Surface crop, independent of sprite origins, with scale, tint and alpha. */
  surfacePart?(id:number,left:number,top:number,width:number,height:number,x:number,y:number,xscale:number,yscale:number,blend:number,alpha:number):void;
  /** Exact additive, unit-scale rows into a same-size offscreen target. False requests the ordinary part fallback. */

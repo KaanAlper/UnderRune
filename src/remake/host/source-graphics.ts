@@ -118,14 +118,15 @@ export class SourceGraphics extends CanvasGraphics{
  }
  private colorShader():PaintBytes|null{
   if(!this.shaderName)return null;
-  if(this.shaderName.startsWith('shd_palettemapper'))return this.paletteShader();
+  if(this.shaderName.startsWith('shd_palettemapper')||this.shaderName==='shd_pal_swapper')return this.paletteShader();
   return COLOR_SHADERS[this.shaderName]?.(this.uniforms)??null;
  }
  /** Exchanges a sprite's key colours (the palette's first column) for another column's. */
  private paletteShader():PaintBytes|null{
-  const palette=this.textures.iPalette;if(!palette)return null;
+  const retro=this.shaderName==='shd_pal_swapper';
+  const palette=retro?this.textures.u_palTexture:this.textures.iPalette;if(!palette)return null;
   const pixels=this.framePixelsOf(palette.sprite,palette.frame);if(!pixels)return null;
-  const {data,width,height}=pixels,column=Math.min(width-1,Math.max(0,Math.floor(uniform(this.uniforms,'paletteIdx',[0])[0]))),blend=uniform(this.uniforms,'iBlend',[1])[0];
+  const {data,width,height}=pixels,column=Math.min(width-1,Math.max(0,Math.floor(uniform(this.uniforms,retro?'u_paletteId':'paletteIdx',[0])[0]))),blend=retro?1:uniform(this.uniforms,'iBlend',[1])[0];
   const kr=new Uint8Array(height),kg=new Uint8Array(height),kb=new Uint8Array(height);
   const tr=new Float32Array(height),tg=new Float32Array(height),tb=new Float32Array(height);
   for(let y=0;y<height;y++){
@@ -203,7 +204,7 @@ export class SourceGraphics extends CanvasGraphics{
  private shadedSprite(name:string,frame:number,blend:number):string|null{
   const paint=this.colorShader();if(!paint)return null;
   const s=this.assets.sprite(name);if(!s?.frames.length)return null;
-  const n=((Math.floor(frame)%s.frames.length)+s.frames.length)%s.frames.length,key=[this.shaderName,Object.values(this.uniforms).join(';'),this.textures.iPalette?.sprite??'',name,n,blend].join('|');
+  const n=((Math.floor(frame)%s.frames.length)+s.frames.length)%s.frames.length,key=[this.shaderName,Object.values(this.uniforms).join(';'),this.textures.iPalette?.sprite??this.textures.u_palTexture?.sprite??'',name,n,blend].join('|');
   const known=this.shaded.get(key);if(known)return known;
   const source=this.framePixelsOf(name,n);if(!source)return null;
   const out=new ImageData(source.width,source.height);
@@ -335,6 +336,25 @@ export class SourceGraphics extends CanvasGraphics{
  }
  override surfaceTarget(id:number|null){if(this.towerTarget!==null&&id!==this.towerTarget)this.finishTower();if(id!==null)this.tower?.forget(id);super.surfaceTarget(id);}
  override surfaceResize(id:number,width:number,height:number){this.tower?.forget(id);const fog=this.surfaceFogCache.get(id);if(fog)fog.key='';super.surfaceResize(id,width,height);}
+ override surfaceCopyPart(id:number,x:number,y:number,source:number|null,xs:number,ys:number,ws:number,hs:number){
+  const target=this.surfaces.get(id);if(!target)throw Error('Missing surface');
+  const src=source===null?this.screen.canvas:this.surfaces.get(source);if(!src)throw Error('Missing surface');
+  if(source!==null)this.flushSurface(source);
+  const w=Math.trunc(ws),h=Math.trunc(hs),dx=Math.trunc(x),dy=Math.trunc(y),sx=Math.trunc(xs),sy=Math.trunc(ys);
+  if(w<=0||h<=0)return;
+  let from:HTMLCanvasElement=src,fx=sx,fy=sy;
+  if(source===id){
+   const tmp=this.triCanvas??(this.triCanvas=document.createElement('canvas'));
+   if(tmp.width<w)tmp.width=w;if(tmp.height<h)tmp.height=h;
+   const tc=this.triCtx??(this.triCtx=tmp.getContext('2d')!);
+   tc.save();tc.setTransform(1,0,0,1,0,0);tc.globalAlpha=1;tc.imageSmoothingEnabled=false;
+   tc.clearRect(0,0,w,h);tc.globalCompositeOperation='source-over';tc.drawImage(src,sx,sy,w,h,0,0,w,h);tc.restore();
+   from=tmp;fx=0;fy=0;
+  }
+  const c=target.getContext('2d')!;c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.imageSmoothingEnabled=false;
+  c.clearRect(dx,dy,w,h);c.globalCompositeOperation='source-over';c.drawImage(from,fx,fy,w,h,dx,dy,w,h);
+  c.restore();this.touched(id);
+ }
  override surfaceFree(id:number){this.tower?.forget(id);if(this.towerTarget===id)this.towerTarget=null;const fog=this.surfaceFogCache.get(id);if(fog){fog.canvas.width=fog.canvas.height=0;this.surfaceFogCache.delete(id);}super.surfaceFree(id);}
  /** Blend states that cut and fill holes in a surface have exact canvas counterparts. */
  protected override paint(draw:()=>void,bounds:()=>{left:number;top:number;right:number;bottom:number}|null,key:string,args:unknown[]){

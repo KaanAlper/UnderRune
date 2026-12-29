@@ -70,10 +70,10 @@ test('local Jevil source practice uses equipment and rematches as practice',asyn
  await page.locator('#back').click();await page.locator('#back').click();await (await choose(page,'ch1-2','Lancer')).focus();await expect(page.locator('#practice')).toBeEnabled();await expect(select.locator('option')).toHaveCount(2);
 });
 
-test('no-native unsupported encounters offer truthful preparation without a fake fight',async({page})=>{
+test('no-native mode launches all Chapter 3 encounters on compiled browser code with accurate practice state',async({page})=>{
  await withoutNative(page);await chapterMenu(page,3);
- for(const [id,name] of [['ch3-114','Rouxls'],['ch3-mantle','ERAM']]){
-  await boss(page,id,name);const prep=page.getByRole('dialog',{name,exact:true});await expect(prep.getByRole('button',{name:'IN DEVELOPMENT',exact:true})).toBeDisabled();await expect(prep.locator('.prep-intro')).toContainText('original engine is unavailable');await prep.getByRole('button',{name:'Close preparation'}).click();await expect(page.locator('#pause')).toBeHidden();await expect(page.locator('#practice')).toBeDisabled();await expect(page.locator('#native')).toHaveCount(0);
+ for(const [id,name,hasPractice] of [['ch3-114','Rouxls',true],['ch3-mantle','ERAM',false]] as const){
+  await boss(page,id,name);const prep=page.getByRole('dialog',{name,exact:true});await expect(prep.getByRole('button',{name:'START BATTLE',exact:true})).toBeEnabled();await prep.getByRole('button',{name:'Close preparation'}).click();await expect(page.locator('#pause')).toBeHidden();if(hasPractice)await expect(page.locator('#practice')).toBeEnabled();else await expect(page.locator('#practice')).toBeDisabled();await expect(page.locator('#native')).toHaveCount(0);
  }
 });
 test('retry recovers an interrupted initial sprite load',async({page})=>{

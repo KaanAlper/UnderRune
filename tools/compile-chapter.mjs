@@ -39,7 +39,10 @@ function readShaders(){
 }
 const shaders=readShaders();
 const overrides=new Set(config.overrides);
-const assets=new Map([...index.sprites.map(s=>[s.name,'sprite']),...index.sounds.map(s=>[s,'sound']),...index.rooms.map(r=>[r,'room']),...index.fonts.map(f=>[f.name,'font']),...shaders.map(s=>[s,'shader']),...objects.map(o=>[o.name,'object'])]);
+const sceneFile=path.join(base,'scene-data.json');
+const scene=fs.existsSync(sceneFile)?JSON.parse(fs.readFileSync(sceneFile,'utf8')):{rooms:{},tilesets:{},curves:[],paths:[]};
+const paths=scene.paths??[],pathIndex=new Map(paths.map((p,i)=>[p.name,i]));
+const assets=new Map([...index.sprites.map(s=>[s.name,'sprite']),...index.sounds.map(s=>[s,'sound']),...index.rooms.map(r=>[r,'room']),...index.fonts.map(f=>[f.name,'font']),...shaders.map(s=>[s,'shader']),...paths.map(p=>[p.name,'path']),...objects.map(o=>[o.name,'object'])]);
 const cut=new Set(config.cutScripts),cutObject=name=>!config.keep.includes(name)&&(config.cutObjects.includes(name)||config.cutPatterns.some(p=>new RegExp(p).test(name))&&!config.keepPatterns.some(p=>new RegExp(p).test(name)));
 // Objects that are only tested for (instance_exists, with, comparisons) keep an identity, without code.
 const TESTS=new Set(['instance_exists','i_ex','instance_number','instance_find','instance_nearest','instance_furthest','place_meeting','instance_place','instance_position','position_meeting','collision_rectangle','collision_circle','collision_line','collision_point','collision_ellipse','object_is_ancestor','distance_to_object','collision_rectangle_list','instance_place_list','object_get_name','object_get_sprite','object_get_depth']);
@@ -73,7 +76,6 @@ config.objects.forEach(useObject);config.scripts.forEach(useScript);
 const layouts=(config.rooms??[]).length?JSON.parse(fs.readFileSync(path.join(base,'room-layout.json'),'utf8')):[];
 const rooms=(config.rooms??[]).map(name=>{const room=layouts.find(r=>r.name===name);if(!room)throw Error('No room '+name);if(!room.layers)throw Error('room-layout.json has no layers: export it again (tools/prepare-linux.mjs --extract-only)');return room;});
 for(const room of rooms)for(const i of room.instances){useObject(i.name);if(cutObject(i.name))throw Error(`${room.name} places ${i.name}, which the configuration cuts`);}
-const scene=rooms.length?JSON.parse(fs.readFileSync(path.join(base,'scene-data.json'),'utf8')):{rooms:{},tilesets:{},curves:[]};
 const usedFiles=new Set();
 while(queue.length){
  const [kind,name]=queue.shift();scanning=name;
@@ -104,7 +106,7 @@ for(const room of rooms)for(const i of room.instances)if(i.preCreate)units.push(
 for(const file of usedFiles)units.push(scriptFiles.get(file).filter(n=>n.k!=='function'));
 units.forEach(names);
 const engine=new Set([...calledNames.keys()].filter(n=>!scripts.has(n)&&(!written.has(n)||config.functions.includes(n))&&!config.methods.includes(n)));
-const env={assets,functions:new Set(config.functions),scripts:new Set(scripts.keys()),constants:CONSTANTS,enums,engine,used:new Set(),usedScripts:new Set(),reads:new Map(),writes:written,globals:new Set(),calls:new Map(),unknownCalls:new Map()};
+const env={assets,pathIndex,functions:new Set(config.functions),scripts:new Set(scripts.keys()),constants:CONSTANTS,enums,engine,used:new Set(),usedScripts:new Set(),reads:new Map(),writes:written,globals:new Set(),calls:new Map(),unknownCalls:new Map()};
 const gen=new Codegen(env),out=[];
 const available=name=>!cut.has(name)&&!overrides.has(name)&&usedScripts.has(name);
 for(const name of [...usedScripts].filter(available).sort()){const {node}=scripts.get(name);out.push(`S.${name}=R.script(${JSON.stringify(name)},${gen.func(node,name)}${node.ctor?',true':''});`);}
@@ -128,7 +130,8 @@ const depthOf=new Map([...depthSource.matchAll(/global\.__objectNames\[(\d+)\]\s
 const table=objects.filter(o=>mentioned.has(o.name)).map(o=>[o.index,o.name,o.parent??0,o.sprite??0,o.mask??0,depthOf.get(o.name)??0,o.visible?1:0,o.persistent?1:0]);
 const roomTable=rooms.map(room=>{
  const depths=new Map(room.layers.flatMap(l=>(l.instances??[]).map(id=>[id,l.depth])));
- return `${JSON.stringify(room.name)}:{width:${room.width},height:${room.height},tiles:${JSON.stringify(scene.rooms[room.name]??[])},instances:[${room.instances.map(i=>`[O.${i.name},${i.x},${i.y},${depths.get(i.id)??0},${i.scaleX},${i.scaleY},${i.rotation},${i.color&0xffffff},${i.imageIndex},${i.imageSpeed}${i.preCreate?`,(s,o)=>{${gen.body(ast(i.preCreate+'.gml'),{owner:i.name}).code}}`:''}]`).join(',\n')}]}`;
+ const layerOf=new Map(room.layers.flatMap(l=>(l.instances??[]).map(id=>[id,l.name])));
+ return `${JSON.stringify(room.name)}:{width:${room.width},height:${room.height},tiles:${JSON.stringify(scene.rooms[room.name]??[])},instances:[${room.instances.map(i=>`[O.${i.name},${i.x},${i.y},${depths.get(i.id)??0},${i.scaleX},${i.scaleY},${i.rotation},${i.color&0xffffff},${i.imageIndex},${i.imageSpeed},${i.preCreate?`(s,o)=>{${gen.body(ast(i.preCreate+'.gml'),{owner:i.name}).code}}`:'undefined'},${JSON.stringify(layerOf.get(i.id)??'')}]`).join(',\n')}]}`;
 });
 // Assets named by number (the decompiler leaves them where it cannot tell the type): integers assigned to or passed
 // for something sprite-like. The asset build packs these with the sprites the code names.
@@ -147,7 +150,7 @@ units.forEach(findParameters);for(const name of usedScripts)if(!cut.has(name))fi
 /** Variables whose values become sprites elsewhere (sprite_index = flowers[n], or draw_sprite_ext(head, ...)). */
 const spriteSources=new Set();
 const findSources=n=>{if(!n||typeof n!=='object')return;if(Array.isArray(n)){n.forEach(findSources);return;}
- if(n.k==='assign'&&n.left.name==='sprite_index'){let r=n.right;while(r?.k==='idx')r=r.o;if(r!==n.right&&r?.name)spriteSources.add(r.name);}
+ if(n.k==='assign'&&(n.left.name==='sprite_index'||n.left.name==='mask_index')){let r=n.right;while(r?.k==='idx')r=r.o;if((r!==n.right||r?.k==='id')&&r?.name&&!assets.has(r.name))spriteSources.add(r.name);}
  if(n.k==='call'&&/^(draw_sprite|sprite_get_)/.test(n.f.name??'')){let r=n.args[0];while(r?.k==='idx')r=r.o;if(r?.k==='id'&&r.name&&r.name.length>2&&!assets.has(r.name))spriteSources.add(r.name);}
  for(const v of Object.values(n))if(v&&typeof v==='object')findSources(v);};
 units.forEach(findSources);
@@ -178,12 +181,14 @@ export const music=${JSON.stringify(music)};
 export const usedSounds=${JSON.stringify([...new Set([...env.used].filter(n=>assets.get(n)==='sound').concat([...numberedSounds]))].sort())};
 export const tilesets=${JSON.stringify(scene.tilesets)};
 export const curves=${JSON.stringify(scene.curves)};
+export const paths=${JSON.stringify(paths)};
 export const cutScripts=${JSON.stringify(missingScripts)};
 export const overrides=${JSON.stringify([...usedScripts].filter(n=>overrides.has(n)).sort())};
 export const spriteNames=${JSON.stringify(index.sprites.map(s=>s.name))};
 export const soundNames=${JSON.stringify(index.sounds)};
 export const shaderNames=${JSON.stringify(shaders)};
 export const objectNames=${JSON.stringify(objects.map(o=>o.name))};
+export const roomNames=${JSON.stringify(index.rooms)};
 export function install(R,G,S,O,B){
 const E=${JSON.stringify(Object.fromEntries(enums))};
 ${out.join('\n')}

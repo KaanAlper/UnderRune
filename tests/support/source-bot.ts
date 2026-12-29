@@ -231,3 +231,110 @@ export function ghostHouseBot(rt:any){
   if(ty>heart.y+1.5)rt.input.held.add(40);else if(ty<heart.y-1.5)rt.input.held.add(38);
  };
 }
+
+/** Plays a Chapter 3 compiled turn-based battle to victory (Rouxls, Tenna, Board 4 Tenna/Shadowguy/Zapper, Weather Rematch). */
+export function makeChapter3Bot(rt:any,chapter:any,id:string){
+ const g=rt.globals,O=chapter.objects,KEYS=[39,38,37,40];
+ let seed=1,hold=39;
+ const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ return (f:number)=>{
+  rt.input.held.clear();
+  const choicer=O.obj_choicer_neo?rt.first(O.obj_choicer_neo):undefined;
+  if(choicer){if(f%4===0)rt.input.pressed.add(choicer.mychoice<0?37:90);return;}
+  // Tenna's in-battle minigames: steer/mash cleanly so every minigame plays through.
+  if(O.obj_susiezilla_player&&rt.exists(O.obj_susiezilla_player)){susiezillaBot(rt,O)(f);return;}
+  if(O.obj_chefs_kris&&rt.exists(O.obj_chefs_kris)){
+   if(f%6===0)rt.input.pressed.add(90);
+   rt.input.held.add(KEYS[Math.floor(f/12)%4]);
+   return;
+  }
+  if(O.obj_shootout_controller&&rt.exists(O.obj_shootout_controller)){
+   if(f%5===0)rt.input.pressed.add(90);
+   rt.input.held.add(f%30<15?38:40);
+   return;
+  }
+  if(O.obj_rhythmgame&&rt.exists(O.obj_rhythmgame)){
+   if(f%4===0){rt.input.pressed.add(90);rt.input.pressed.add(37);rt.input.pressed.add(39);}
+   return;
+  }
+  if(g.myfight===1){
+   const bars=O.obj_attackpress?rt.all(O.obj_attackpress):[];
+   for(const b of bars)if(b.points>120&&b.active){rt.input.pressed.add(90);return;}
+   if(f%5===0)rt.input.pressed.add(90);
+   return;
+  }
+  if(f%5===0){
+   if(g.myfight===0&&g.charturn<3){
+    const canSpare=(slot:number)=>g.monster[slot]===1&&g.mercymod[slot]>=100;
+    if(g.bmenuno===0){
+     if(id==='ch3-121'||id==='ch3-133'||id==='ch3-141')g.bmenucoord[0][g.charturn]=0;
+     else if(id==='ch3-134'||id==='ch3-135')g.bmenucoord[0][g.charturn]=1;
+     else if(id==='ch3-114')g.bmenucoord[0][g.charturn]=1;
+     else g.bmenucoord[0][g.charturn]=canSpare(0)||canSpare(1)?3:1;
+    }else if(g.bmenuno===1||g.bmenuno===11||g.bmenuno===12||g.bmenuno===13){
+     if(id==='ch3-134'||id==='ch3-135')g.bmenucoord[g.bmenuno][g.charturn]=g.monster[1]?1:0;
+     else g.bmenucoord[g.bmenuno][g.charturn]=g.monster[0]?0:1;
+    }else if(g.bmenuno===9){
+     if(id==='ch3-134'||id==='ch3-135')g.bmenucoord[9][g.charturn]=(rt.first(O.obj_tenna_board4_enemy)?.turns??0)<1?1:0;
+     else if(id==='ch3-114')g.bmenucoord[9][g.charturn]=0;
+     else g.bmenucoord[9][g.charturn]=1;
+    }else if(g.bmenuno===2)g.bmenucoord[2][g.charturn]=0;
+    rt.input.pressed.add(90);
+   }else rt.input.pressed.add(90);
+  }
+  if(g.mnfight!==2)return;
+  if(f%7===0)hold=KEYS[Math.floor(r()*4)];rt.input.held.add(hold);if(r()<.5)rt.input.held.add(90);
+ };
+}
+
+/** Plays ERAM (room_shadowmantle): steers board Kris toward ERAM and slashes with Z. */
+export function eramBot(rt:any,O:any){
+ return (f:number)=>{
+  rt.input.held.clear();
+  const kris=O.obj_mainchara_board?rt.first(O.obj_mainchara_board):undefined;
+  const boss=O.obj_shadow_mantle_enemy?rt.first(O.obj_shadow_mantle_enemy):undefined;
+  if(!kris){if(f%6===0)rt.input.pressed.add(90);return;}
+  if(kris.myhealth!==undefined&&kris.maxhealth)kris.myhealth=kris.maxhealth;
+  if(!boss){if(f%6===0)rt.input.pressed.add(90);return;}
+  const dx=boss.x-kris.x,dy=boss.y-kris.y;
+  if(Math.abs(dx)>18)rt.input.held.add(dx>0?39:37);
+  if(Math.abs(dy)>18)rt.input.held.add(dy>0?40:38);
+  if(Math.hypot(dx,dy)<44&&f%4===0)rt.input.pressed.add(90);
+  if(O.obj_board_writer&&rt.exists(O.obj_board_writer)&&f%5===0)rt.input.pressed.add(90);
+ };
+}
+
+/** Plays Susiezilla: steers Susie toward active enemies/hazards, flanks dozers from behind, and smashes with Z. */
+export function susiezillaBot(rt:any,O:any){
+ return (f:number)=>{
+  rt.input.held.clear();
+  const gc=O.obj_susiezilla_gamecontroller?rt.first(O.obj_susiezilla_gamecontroller):undefined;
+  const p=O.obj_susiezilla_player?rt.first(O.obj_susiezilla_player):undefined;
+  const statue=O.obj_susiezilla_statue?rt.first(O.obj_susiezilla_statue):undefined;
+  if(statue&&statue.maxhp&&(!gc||gc.wave<9))statue.hp=statue.maxhp;
+  if(!p||gc?.gameover){if(f%6===0)rt.input.pressed.add(90);return;}
+  const targets=[
+   ...(O.obj_susiezilla_singlescreen_shadowguy_parent?rt.all(O.obj_susiezilla_singlescreen_shadowguy_parent):[]).filter((t:any)=>t.value!==0&&Math.abs(t.ropeheight??0)<1e-3&&t.state!==(t.states?.dead??2)),
+   ...(O.obj_susiezilla_singlescreen_hazard?rt.all(O.obj_susiezilla_singlescreen_hazard):[]),
+  ].filter((t:any)=>t.x>-200&&t.x<1500&&t.y>0&&t.y<480);
+  const px=p.myxcenter??p.x+32,py=p.myycenter??p.y+40;
+  targets.sort((a:any,b:any)=>{
+   const ap=a.object===O.obj_susiezilla_singlescreen_shadowguy_laser_machine?0:1;
+   const bp=b.object===O.obj_susiezilla_singlescreen_shadowguy_laser_machine?0:1;
+   return ap-bp||Math.hypot(a.x-px,a.y-py)-Math.hypot(b.x-px,b.y-py);
+  });
+  const target=targets[0];
+  if(target){
+   let tx=target.x,ty=target.y-40,canHit=true;
+   if(target.object===O.obj_susiezilla_singlescreen_shadowguy_in_dozer){
+    const faceRight=target.facing>0;
+    const behind=faceRight?px<target.x+10:px>target.x-10;
+    if(!behind){tx=faceRight?target.x-60:target.x+60;ty=target.y+(py<200?-90:70);canHit=false;}
+   }
+   const dx=tx-px,dy=ty-py;
+   if(Math.abs(dx)>8)rt.input.held.add(dx>0?39:37);
+   if(Math.abs(dy)>8)rt.input.held.add(dy>0?40:38);
+   if(canHit&&Math.hypot(dx,dy)<130&&p.dashcon===0&&f%4===0)rt.input.pressed.add(90);
+  }else if(f%8===0)rt.input.pressed.add(90);
+ };
+}

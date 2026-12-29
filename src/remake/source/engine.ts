@@ -34,6 +34,35 @@ class Pool<T>{
 export function createEngine(rt:GmRuntime,R:Language,names:Names,scripts:Record<string,Fn>,tilesets:Readonly<Record<string,TileSet>>={},curves:readonly Curve[]=[]):Engine{
  const G=rt.globals,rnd=rt.random,num=R.num,id=(i:GmInstance|undefined)=>i?i.id:-4;
  const list=new Pool<Value[]>('list'),map=new Pool<Map<Value,Value>>('map');
+ type MpGrid={left:number;top:number;h:number;v:number;cw:number;ch:number;cells:Uint8Array};
+ const grids=new Pool<MpGrid>('mp_grid');
+ const findGridPath=(g:MpGrid,pathId:number,x0:number,y0:number,x1:number,y1:number,diag:boolean)=>{
+  const sx=Math.floor((x0-g.left)/g.cw),sy=Math.floor((y0-g.top)/g.ch),gx=Math.floor((x1-g.left)/g.cw),gy=Math.floor((y1-g.top)/g.ch);
+  if(sx<0||sy<0||sx>=g.h||sy>=g.v||gx<0||gy<0||gx>=g.h||gy>=g.v)return false;
+  const total=g.h*g.v,start=sy*g.h+sx,goal=gy*g.h+gx;if(g.cells[goal])return false;
+  const dist=new Int32Array(total).fill(0x7fffffff),prev=new Int32Array(total).fill(-1);
+  dist[start]=0;const q=[start];
+  const dirs=diag?[[1,0,10],[-1,0,10],[0,1,10],[0,-1,10],[1,1,14],[1,-1,14],[-1,1,14],[-1,-1,14]]:[[1,0,10],[-1,0,10],[0,1,10],[0,-1,10]];
+  for(let qi=0;qi<q.length;qi++){
+   // Small board grids (~25x25): pick min-distance entry from frontier for accurate diagonal shortest paths.
+   let best=qi;for(let k=qi+1;k<q.length;k++)if(dist[q[k]]<dist[q[best]])best=k;
+   if(best!==qi){const t=q[qi];q[qi]=q[best];q[best]=t;}
+   const u=q[qi];if(u===goal)break;
+   const ux=u%g.h,uy=(u/g.h)|0,du=dist[u];
+   for(const [dx,dy,cost] of dirs){
+    const nx=ux+dx,ny=uy+dy;if(nx<0||ny<0||nx>=g.h||ny>=g.v)continue;
+    const v=ny*g.h+nx;if(g.cells[v])continue;
+    if(dx&&dy&&(g.cells[uy*g.h+nx]||g.cells[ny*g.h+ux]))continue;
+    const nd=du+cost;if(nd<dist[v]){const fresh=dist[v]===0x7fffffff;dist[v]=nd;prev[v]=u;if(fresh)q.push(v);}
+   }
+  }
+  if(dist[goal]===0x7fffffff)return false;
+  const cells:number[]=[];for(let c=goal;c>=0;c=prev[c])cells.push(c);cells.reverse();
+  rt.paths.clearPoints(pathId);rt.paths.setClosed(pathId,false);rt.paths.setKind(pathId,0);
+  rt.paths.addPoint(pathId,x0,y0,100);
+  for(let k=1;k<cells.length-1;k++){const c=cells[k];rt.paths.addPoint(pathId,g.left+((c%g.h)+.5)*g.cw,g.top+(((c/g.h)|0)+.5)*g.ch,100);}
+  rt.paths.addPoint(pathId,x1,y1,100);return true;
+ };
  let savedSeed:readonly number[]|null=null;
  const code=(v:Value)=>num(v);
  const spriteData=(v:Value)=>{const n=R.sprite(v);return n?rt.bank.get(n):undefined;};
@@ -50,9 +79,9 @@ export function createEngine(rt:GmRuntime,R:Language,names:Names,scripts:Record<
   return (px-x)**2+(py-y)**2<=r*r&&rectangleMeets(rt.bank,i,x-r,y-r,x+r,y+r,true);
  };
  const destroy=(target:Value,self:Value,other:Value)=>{for(const i of R.targets(target,self,other))if(i instanceof GmInstance)rt.destroy(i);};
- const create=(x:Value,y:Value,depth:Value,object:Value,vars?:Value)=>{
+ const create=(x:Value,y:Value,depth:Value,object:Value,vars?:Value,layerName?:string)=>{
   const def=R.isDef(object)?object:typeof object==='number'?R.objectAt(object):undefined;if(!def)throw Error(`instance_create of ${String(object)}`);
-  return rt.create(def,num(x),num(y),undefined,i=>{i.depth=num(depth);if(vars)for(const k of Object.keys(vars))i[k]=vars[k];}).id;
+  return rt.create(def,num(x),num(y),undefined,i=>{i.depth=num(depth);if(layerName)rt.setLayer(i,layerName);if(vars)for(const k of Object.keys(vars))i[k]=vars[k];}).id;
  };
  const eventName=(type:number,n:number):GmEvent|null=>type===0?'create':type===1?'destroy':type===2?`alarm${n}`:type===3?(['step','beginStep','endStep'] as const)[n]:type===8?n===0?'draw':n===73?'endDraw':n===72?'beginDraw' as GmEvent:null:type===7?n>=10&&n<26?`user${n-10}`:n===7?'animationEnd':n===4?'roomStart' as GmEvent:n===5?'roomEnd':null:null;
  const perform=(s:Value,type:number,n:number)=>{
@@ -103,7 +132,7 @@ export function createEngine(rt:GmRuntime,R:Language,names:Names,scripts:Record<
   method:(s,_o,target,f)=>R.method(target===undefined?s:typeof target==='number'||R.isDef(target)?R.i(target,s,s):target,(typeof f==='function'?f:scripts[f]) as Fn),
   script_execute:(s,_o,f,...a)=>R.call(typeof f==='string'?scripts[f]??B.fn(f):f,s,...a),script_execute_ext:(s,_o,f,a)=>R.call(f,s,...a),script_exists:(_s,_o,f)=>typeof f==='function'||f in scripts,script_get_name:(_s,_o,f)=>(f as Fn).script??'',
   // Instances.
-  instance_create_depth:(_s,_o,x,y,d,object,vars)=>create(x,y,d,object,vars),instance_create_layer:(_s,_o,x,y,l,object,vars)=>create(x,y,layers.depthOf(l),object,vars),
+  instance_create_depth:(_s,_o,x,y,d,object,vars)=>create(x,y,d,object,vars),instance_create_layer:(_s,_o,x,y,l,object,vars)=>create(x,y,layers.depthOf(l),object,vars,layers.nameOf(l)),
   instance_destroy:(s,o,target)=>{if(target===undefined)rt.destroy(s);else destroy(target,s,o);},
   instance_exists:(s,o,v)=>{if(v===undefined||v===null)return false;return R.targets(v,s,o).length>0;},instance_number:(_s,_o,v)=>R.isDef(v)?rt.count(v):0,
   instance_find:(_s,_o,v,n)=>id(R.isDef(v)?rt.all(v)[num(n)]:undefined),
@@ -118,7 +147,11 @@ export function createEngine(rt:GmRuntime,R:Language,names:Names,scripts:Record<
   collision_ellipse:(s,o,a,b,c,d,v,_p,n)=>id(hits(s,o,v,n,circle((a+c)/2,(b+d)/2,Math.min(Math.abs(c-a),Math.abs(d-b))/2))[0]),
   distance_to_object:(s,o,v)=>distanceToObject(rt.bank,s,candidates(v,s,o)),distance_to_point:(s,_o,x,y)=>{const l=R.get(s,'bbox_left'),r=R.get(s,'bbox_right'),t=R.get(s,'bbox_top'),b=R.get(s,'bbox_bottom');return Math.hypot(Math.max(l-x,0,x-r),Math.max(t-y,0,y-b));},
   instance_change:(s,_o,object,run)=>{if(R.t(run))for(const e of ['destroy','cleanup'] as const)resolveEvent(s.object,e)?.(s,rt);s.object=object;s.sprite=object.sprite??null;s.mask=object.mask??null;if(R.t(run))resolveEvent(object,'create')?.(s,rt);},
-  instance_activate_object:()=>{},instance_deactivate_object:()=>{throw Error('instance_deactivate_object is not supported');},
+  instance_activate_object:(_s,_o,v)=>{if(R.isDef(v))rt.activateObject(v);else if(typeof v==='number'){const inst=rt.instanceById(v);if(inst)rt.activate(inst);}},
+  instance_deactivate_object:(_s,_o,v)=>{if(R.isDef(v))rt.deactivateObject(v);else if(typeof v==='number'){const inst=rt.instanceById(v);if(inst)rt.deactivate(inst);}},
+  instance_activate_all:()=>{rt.activateAll();},
+  instance_deactivate_all:(s,_o,notme)=>{rt.deactivateAll(R.t(notme)&&s instanceof GmInstance?s:undefined);},
+  instance_deactivate_layer:(_s,_o,v)=>{rt.deactivateLayer(layers.nameOf(v));},
   event_user:(s,_o,n)=>rt.userEvent(s,num(n)),event_perform:(s,_o,t,n)=>perform(s,t,n),event_perform_object:(s,_o,object,t,n)=>{const e=eventName(t,n);if(e)resolveEvent(object,e)?.(s,rt);},alarm_set:(s,_o,n,v)=>{s.alarm[n]=R.alarm(v);},alarm_get:(s,_o,n)=>s.alarm[n],
   move_towards_point:(s,_o,x,y,v)=>moveTowardsPoint(s,num(x),num(y),num(v)),motion_set:(s,_o,d,v)=>s.setMotion(((num(d)%360)+360)%360,num(v)),motion_add:(s,_o,d,v)=>motionAdd(s,num(d),num(v)),
   object_get_name:(_s,_o,v)=>R.isDef(v)?v.name:names.objects[v]??'<undefined>',object_get_sprite:(_s,_o,v)=>(R.isDef(v)?v.sprite:R.objectAt(v)?.sprite)??-1,object_get_parent:(_s,_o,v)=>(R.isDef(v)?v:R.objectAt(v))?.parent??-100,object_exists:(_s,_o,v)=>R.isDef(v)||typeof v==='number'&&v>=0&&v<names.objects.length,
@@ -140,7 +173,7 @@ export function createEngine(rt:GmRuntime,R:Language,names:Names,scripts:Record<
   camera_get_view_x:()=>rt.view.x,camera_get_view_y:()=>rt.view.y,camera_get_view_width:()=>rt.view.width,camera_get_view_height:()=>rt.view.height,camera_get_view_angle:()=>0,camera_get_view_target:()=>rt.viewTarget??-1,camera_get_view_border_x:()=>0,camera_get_view_border_y:()=>0,camera_get_view_speed_x:()=>-1,camera_get_view_speed_y:()=>-1,camera_get_active:()=>0,
   camera_set_view_pos:(_s,_o,_c,x,y)=>{rt.view.x=num(x);rt.view.y=num(y);},camera_set_view_size:()=>{},camera_set_view_border:(_s,_o,_c,x,y)=>{rt.viewBorder={x:num(x),y:num(y)};},camera_set_view_speed:()=>{},camera_set_view_angle:()=>{},camera_set_view_target:(s,o,_c,v)=>{const t=typeof v==='number'&&v<0?undefined:R.targets(v,s,o)[0];rt.viewTarget=t instanceof GmInstance?t.id:null;},
   view_get_camera:()=>0,view_get_visible:(_s,_o,n)=>n===0,view_get_xport:()=>0,view_get_yport:()=>0,view_get_wport:()=>rt.view.width,view_get_hport:()=>rt.view.height,view_get_surface_id:()=>-1,view_set_visible:()=>{},view_set_xport:()=>{},view_set_yport:()=>{},view_set_wport:()=>{},view_set_hport:()=>{},view_set_camera:()=>{},view_set_surface_id:()=>{},
-  room_goto:(_s,_o,room)=>{rt.pendingRoom=room;},room_restart:()=>{rt.pendingRoom=rt.room.name;},room_exists:()=>true,room_get_name:(_s,_o,r)=>r,
+  room_goto:(_s,_o,room)=>{rt.pendingRoom=typeof room==='number'?names.rooms?.[room]??String(room):String(room);},room_restart:()=>{rt.pendingRoom=rt.room.name;},room_exists:()=>true,room_get_name:(_s,_o,r)=>typeof r==='number'?names.rooms?.[r]??String(r):String(r),
   // Input: the host fills the runtime's key sets.
   keyboard_check:(_s,_o,k)=>rt.input.held.has(code(k)),keyboard_check_pressed:(_s,_o,k)=>rt.input.pressed.has(code(k)),keyboard_check_released:(_s,_o,k)=>rt.input.released.has(code(k)),keyboard_check_direct:(_s,_o,k)=>rt.input.held.has(code(k)),keyboard_clear:(_s,_o,k)=>{rt.input.pressed.delete(k);rt.input.held.delete(k);},
   mouse_check_button:()=>false,mouse_check_button_pressed:()=>false,mouse_wheel_up:()=>false,mouse_wheel_down:()=>false,
@@ -149,10 +182,17 @@ export function createEngine(rt:GmRuntime,R:Language,names:Names,scripts:Record<
   // Save files and saved lists belong to the overworld's code paths; reaching one from a battle is a fault.
   ...Object.fromEntries(['file_text_open_read','file_text_open_write','file_text_read_real','file_text_read_string','file_text_readln','file_text_close','ds_list_read','ds_list_write'].map(n=>[n,()=>{throw Error(`${n} is not available in a battle`);}])),
   // Files, system and diagnostics have no counterpart in a browser battle.
-  show_debug_message:()=>{},show_debug_message_concat:()=>{},file_exists:()=>false,ini_open:()=>{},ini_open_from_string:()=>{},ini_close:()=>'',ini_read_real:(_s,_o,_a,_b,v)=>v,ini_read_string:(_s,_o,_a,_b,v)=>v,ini_write_real:()=>{},ini_write_string:()=>{},os_get_info:()=>-1,os_get_language:()=>'en',os_get_region:()=>'US',os_is_paused:()=>false,
+  show_debug_message:()=>{},show_debug_message_concat:()=>{},show_message:()=>{},show_question:()=>false,get_string:(_s,_o,_m,def)=>R.text(def??''),game_end:()=>{},file_exists:()=>false,ini_open:()=>{},ini_open_from_string:()=>{},ini_close:()=>'',ini_read_real:(_s,_o,_a,_b,v)=>v,ini_read_string:(_s,_o,_a,_b,v)=>v,ini_write_real:()=>{},ini_write_string:()=>{},os_get_info:()=>-1,os_get_language:()=>'en',os_get_region:()=>'US',os_is_paused:()=>false,
   hide_border:()=>{},set_border:()=>{},show_border:()=>{},gc_collect:()=>{},event_number:()=>0,
-  current_time:()=>rt.frame*1000/30,date_current_datetime:()=>Date.now()/DAY+25569,
+  current_time:()=>rt.frame*1000/30,get_timer:()=>rt.frame*1e6/30,date_current_datetime:()=>Date.now()/DAY+25569,
   path_add:()=>rt.paths.add(),path_delete:(_s,_o,p)=>rt.paths.delete(p),path_exists:(_s,_o,p)=>rt.paths.exists(p),path_set_kind:(_s,_o,p,k)=>rt.paths.setKind(p,k),path_set_precision:(_s,_o,p,k)=>rt.paths.setPrecision(p,k),path_set_closed:(_s,_o,p,c)=>rt.paths.setClosed(p,R.t(c)),path_add_point:(_s,_o,p,x,y,v)=>rt.paths.addPoint(p,x,y,v),path_clear_points:(_s,_o,p)=>rt.paths.clearPoints(p),path_get_point_x:(_s,_o,p,i)=>rt.paths.getPointX(p,num(i)),path_get_point_y:(_s,_o,p,i)=>rt.paths.getPointY(p,num(i)),path_start:(s,_o,p,v,e,a)=>rt.paths.start(s,p,v,e,R.t(a)),path_end:s=>rt.paths.end(s),path_get_x:(_s,_o,p,t)=>rt.paths.getX(p,t),path_get_y:(_s,_o,p,t)=>rt.paths.getY(p,t),
+  draw_path:(_s,_o,p,x,y,abs)=>{const pts=rt.paths.getNodes(num(p));if(pts.length<2)return;const ox=R.t(abs)?0:num(x)-pts[0].x,oy=R.t(abs)?0:num(y)-pts[0].y;for(let k=1;k<pts.length;k++)rt.drawLine(pts[k-1].x+ox,pts[k-1].y+oy,pts[k].x+ox,pts[k].y+oy);},
+  mp_grid_create:(_s,_o,left,top,h,v,cw,ch)=>grids.add({left:num(left),top:num(top),h:Math.max(1,Math.trunc(num(h))),v:Math.max(1,Math.trunc(num(v))),cw:num(cw),ch:num(ch),cells:new Uint8Array(Math.max(1,Math.trunc(num(h)))*Math.max(1,Math.trunc(num(v))))}),
+  mp_grid_destroy:(_s,_o,id)=>{grids.free(num(id));},
+  mp_grid_add_cell:(_s,_o,id,h,v)=>{const g=grids.get(id),x=Math.trunc(num(h)),y=Math.trunc(num(v));if(x>=0&&y>=0&&x<g.h&&y<g.v)g.cells[y*g.h+x]=1;},
+  mp_grid_clear_cell:(_s,_o,id,h,v)=>{const g=grids.get(id),x=Math.trunc(num(h)),y=Math.trunc(num(v));if(x>=0&&y>=0&&x<g.h&&y<g.v)g.cells[y*g.h+x]=0;},
+  mp_grid_path:(_s,_o,id,p,x0,y0,x1,y1,diag)=>findGridPath(grids.get(id),num(p),num(x0),num(y0),num(x1),num(y1),R.t(diag)),
+  mp_grid_draw:()=>{},
   ...Object.fromEntries(['vertex_create_buffer','vertex_begin','vertex_position','vertex_normal','vertex_colour','vertex_end','vertex_submit','vertex_delete_buffer','ds_grid_destroy','ds_queue_destroy','ds_stack_destroy','ds_priority_destroy','buffer_create','buffer_write','buffer_get_size','buffer_save_async','buffer_async_group_begin','buffer_async_group_option','buffer_async_group_end','json_encode','game_restart','room_goto_next','room_goto_previous'].map(n=>[n,()=>{throw Error(`${n} is not available in a battle`);}])),
   window_get_fullscreen:()=>false,audio_group_set_gain:()=>{},
   vertex_format_begin:()=>{},vertex_format_add_colour:()=>{},vertex_format_add_position:()=>{},vertex_format_add_normal:()=>{},vertex_format_end:()=>0,
@@ -167,8 +207,9 @@ export function createEngine(rt:GmRuntime,R:Language,names:Names,scripts:Record<
  const B:Engine={
   ...calls,...createDrawing(rt,R),...createSound(rt,R,names),...layers.calls,enterRoom:layers.enterRoom,
   get_event_type:()=>8,get_event_number:()=>0,
-  get_room:()=>rt.room.name,set_room:(v:Value)=>{rt.pendingRoom=v;},get_room_width:()=>rt.room.width,get_room_height:()=>rt.room.height,get_room_speed:()=>30,set_room_speed:()=>{},get_view_current:()=>0,
+  get_room:()=>rt.room.name,set_room:(v:Value)=>{rt.pendingRoom=typeof v==='number'?names.rooms?.[v]??String(v):String(v);},get_room_width:()=>rt.room.width,get_room_height:()=>rt.room.height,get_room_speed:()=>30,set_room_speed:()=>{},get_view_current:()=>0,
   at_view_camera:()=>0,at_view_xview:()=>rt.view.x,at_view_yview:()=>rt.view.y,at_view_wview:()=>rt.view.width,at_view_hview:()=>rt.view.height,at_view_visible:(n:number)=>n===0,at_view_wport:()=>rt.view.width,at_view_hport:()=>rt.view.height,
+  get_view_camera:()=>0,get_view_xview:()=>rt.view.x,get_view_yview:()=>rt.view.y,get_view_wview:()=>rt.view.width,get_view_hview:()=>rt.view.height,get_view_wport:()=>rt.view.width,get_view_hport:()=>rt.view.height,
   setAt_view_xview:(v:number)=>{rt.view.x=v;},setAt_view_yview:(v:number)=>{rt.view.y=v;},
   get_application_surface:()=>-1,get_current_time:()=>rt.frame*1000/30,get_delta_time:()=>1e6/30,get_fps:()=>30,get_fps_real:()=>30,get_mouse_x:()=>0,get_mouse_y:()=>0,get_os_type:()=>0,get_working_directory:()=>'',get_instance_count:()=>rt.instances.filter(i=>i.live).length,get_keyboard_key:()=>0,get_debug_mode:()=>false,get_GM_version:()=>'1',get_view_enabled:()=>true,
   get_current_year:()=>new Date().getFullYear(),get_current_month:()=>new Date().getMonth()+1,get_current_day:()=>new Date().getDate(),get_current_hour:()=>new Date().getHours(),get_current_minute:()=>new Date().getMinutes(),get_current_second:()=>new Date().getSeconds(),get_current_weekday:()=>new Date().getDay(),

@@ -195,6 +195,17 @@ export class GmRuntime{
  instances:GmInstance[]=[];frame=0;nextId:number;random:GmRandom;
  /** Engine lifetime must not share a name with GML variables such as NEO wireheart's `destroyed`. */
  private destroyedInstances=new WeakSet<GmInstance>();
+ /** Deactivated instances stay in the room without stepping, colliding, drawing, or appearing in queries. */
+ private deactivated=new Set<GmInstance>();
+ private instanceLayers=new WeakMap<GmInstance,string>();
+ setLayer(inst:GmInstance,name:string){if(name)this.instanceLayers.set(inst,name);}
+ deactivate(inst:GmInstance){if(inst.live&&!this.destroyedInstances.has(inst)){inst.live=false;this.deactivated.add(inst);}}
+ activate(inst:GmInstance){if(this.deactivated.delete(inst)&&!this.destroyedInstances.has(inst))inst.live=true;}
+ deactivateAll(notme?:GmInstance){for(const inst of this.instances)if(inst!==notme)this.deactivate(inst);}
+ activateAll(){for(const inst of [...this.deactivated])this.activate(inst);}
+ deactivateObject(def:GmObjectDef){def=this.object(def);for(const inst of this.instances)if(isA(inst.object,def))this.deactivate(inst);}
+ activateObject(def:GmObjectDef){def=this.object(def);for(const inst of [...this.deactivated])if(isA(inst.object,def))this.activate(inst);}
+ deactivateLayer(name:string){for(const inst of this.instances)if(this.instanceLayers.get(inst)===name)this.deactivate(inst);}
  private objectAliases=new Map<GmObjectDef,GmObjectDef>();
  private collisionAliases=new WeakMap<GmObjectDef,GmCollision[]>();
  /** Chapter-specific definitions preserve shared source references while using native indices/parents. */
@@ -327,6 +338,7 @@ export class GmRuntime{
   /** draw_surface: the surface at room coordinates. */
   draw:(id:number,x:number,y:number,alpha?:number,blend?:number)=>void;
   copy:(id:number,x:number,y:number,source:number|null)=>void;
+  copyPart?:(id:number,x:number,y:number,source:number|null,xs:number,ys:number,ws:number,hs:number)=>void;
   part:(id:number,left:number,top:number,width:number,height:number,x:number,y:number,xscale:number,yscale:number,blend:number,alpha:number)=>void;
   addRows?:(id:number,offsets:Float64Array,blend:number,alpha:number)=>boolean;
   /** surface_exists. */
@@ -357,18 +369,18 @@ export class GmRuntime{
   for(const [k,v] of Object.entries(vars))inst[GML_RENAMED[k]??k]=v;
   this.instances.push(inst);this.byIds.set(id,inst);this.instances.sort((a,b)=>a.id-b.id);return inst;
  }
- destroy(inst:GmInstance){if(this.destroyedInstances.has(inst))return;this.destroyedInstances.add(inst);this.run(inst,'destroy');this.run(inst,'cleanup');inst.live=false;}
+ destroy(inst:GmInstance){if(this.destroyedInstances.has(inst))return;this.deactivated.delete(inst);this.destroyedInstances.add(inst);this.run(inst,'destroy');this.run(inst,'cleanup');inst.live=false;}
  /** Battle hosts own room transitions. Room End precedes cleanup; exiting a room does not run Destroy. */
  endRoom(){
   this.dispatch('roomEnd',true);
-  for(const inst of [...this.instances])if(inst.live&&!this.destroyedInstances.has(inst)){this.destroyedInstances.add(inst);this.run(inst,'cleanup');inst.live=false;}
-  this.instances=[];this.byIds.clear();
+  for(const inst of [...this.instances])if(!this.destroyedInstances.has(inst)&&(inst.live||this.deactivated.has(inst))){this.deactivated.delete(inst);this.destroyedInstances.add(inst);this.run(inst,'cleanup');inst.live=false;}
+  this.deactivated.clear();this.instances=[];this.byIds.clear();
  }
  /** room_goto between rooms of one battle: Room End, then everything that does not persist is cleaned up (without
   * Destroy), then the next room's instances are added together and get their Create events in order. */
  changeRoom(room:{name:string;width:number;height:number},persists:(inst:GmInstance)=>boolean,placed:readonly {object:GmObjectDef;x:number;y:number;place:(inst:GmInstance)=>void}[],before?:()=>void){
   this.dispatch('roomEnd',true);
-  for(const inst of [...this.instances])if(inst.live&&!this.destroyedInstances.has(inst)&&!persists(inst)){this.destroyedInstances.add(inst);this.run(inst,'cleanup');inst.live=false;}
+  for(const inst of [...this.instances])if(!this.destroyedInstances.has(inst)&&(inst.live||this.deactivated.has(inst))&&!persists(inst)){this.deactivated.delete(inst);this.destroyedInstances.add(inst);this.run(inst,'cleanup');inst.live=false;}
   this.sweep();Object.assign(this.room,room);this.view.x=0;this.view.y=0;this.viewTarget=null;before?.();
   const added=placed.map(p=>{
    const inst=new GmInstance(this.nextId++,this.object(p.object),p.x,p.y);inst.frameCount=this.frameCount;this.instances.push(inst);this.byIds.set(inst.id,inst);

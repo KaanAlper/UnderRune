@@ -37,6 +37,8 @@ async function extract(id){
  script('export-index.csx',{LL_EXPORT_TEXTURES:'1'});
  script('export-code.csx',{LL_CODE_PATTERN:'.'});
  script('export-sprites.csx');script('export-object-parents.csx');script('export-room-layout.csx');
+ if(id==='chapter3_windows')script('export-scene-data.csx',{LL_TILE_ROOMS:'room_shadowmantle,room_dw_susiezilla'});
+ if(id==='chapter4_windows')script('export-scene-data.csx',{LL_TILE_ROOMS:''});
  if(id==='chapter5_windows')script('export-scene-data.csx',{LL_TILE_ROOMS:'room_dw_fcastle_flowerydash'});
  if(sha256(await fs.readFile(source))!==hash)throw Error(`${id}: installed data.win changed`);
  return {id,relativePath:id+'/data.win',sha256:hash,bytes:before.length,unchanged:true};
@@ -46,6 +48,8 @@ const records=[];
 for(let chapter=1;chapter<=5;chapter++)records.push(await extract(`chapter${chapter}_windows`));
 await fs.writeFile(path.join(root,'extracted/source-manifest.json'),JSON.stringify(records,null,2));
 if(!process.argv.includes('--extract-only')){
- run('node',['tools/audit-source.mjs']);run('node',['tools/compile-chapter.mjs','5']);run('node',['tools/build-assets.mjs']);run('node',['tools/build-equipment.mjs']);
+ run('node',['tools/audit-source.mjs']);
+ for(const chapter of ['3','4','5'])run('node',['tools/compile-chapter.mjs',chapter]);
+ run('node',['tools/build-assets.mjs']);run('node',['tools/build-equipment.mjs']);
  for(const chapter of ['1','2','3','4','5'])run('node',['tools/build-remake-assets.mjs',chapter]);
 }

@@ -7,7 +7,7 @@ import {bbox} from '../gm/collision';
 
 export type Value=any;
 export type Fn=((self:Value,other:Value,...args:Value[])=>Value)&{bound?:Value;ctor?:boolean;owner?:string;script?:string};
-export interface Names{sprites:readonly string[];sounds:readonly string[];objects:readonly string[]}
+export interface Names{sprites:readonly string[];sounds:readonly string[];objects:readonly string[];rooms?:readonly string[]}
 const FIELDS:Readonly<Record<string,string>>={sprite_index:'sprite',mask_index:'mask',object_index:'object',image_index:'imageIndex',image_speed:'imageSpeed',image_xscale:'imageXscale',image_yscale:'imageYscale',image_angle:'imageAngle',image_alpha:'imageAlpha',image_blend:'imageBlend',gravity_direction:'gravityDirection'};
 const RESERVED=new Set(['sprite','mask','object','imageIndex','imageSpeed','imageXscale','imageYscale','imageAngle','imageAlpha','imageBlend','gravityDirection','frameCount','outsideRoom','layerEntry','live','move','setMotion','componentsFromSpeed','speedFromComponents','constructor','toString','valueOf','hasOwnProperty','isPrototypeOf','__proto__','propertyIsEnumerable','toLocaleString']);
 /** The runtime field for a GML variable name; keep in step with tools/gml-compiler/codegen.mjs. */

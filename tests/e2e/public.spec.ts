@@ -39,11 +39,13 @@ test('public PLAY opens commands with the party, equipment and continuous battle
  await boss(page,"ch1-25","JEVIL");await expect(prep.locator('.prep-hero[data-character="1"] .prep-slots')).toContainText('Dice Brace');
  expect(failures).toEqual([]);expect(native).toEqual([]);
 });
-test('unavailable encounters still open equipment previews without launching a fake fight',async({page})=>{
- // Unported encounters stay equipment previews rather than launching a substitute fight.
+test('Chapter 3 turn-based and action-room encounters open preparation with accurate practice availability',async({page})=>{
  await menu(page,3);await boss(page,"ch3-114","Rouxls");
- const prep=page.getByRole('dialog',{name:'Rouxls',exact:true});await expect(prep).toBeVisible();await expect(prep.getByRole('button',{name:'IN DEVELOPMENT',exact:true})).toBeDisabled();
- await prep.getByRole('button',{name:'Close preparation'}).click();await expect(page.locator('#practice')).toBeDisabled();
+ const rouxlsPrep=page.getByRole('dialog',{name:'Rouxls',exact:true});await expect(rouxlsPrep).toBeVisible();await expect(rouxlsPrep.getByRole('button',{name:'START BATTLE',exact:true})).toBeEnabled();
+ await rouxlsPrep.getByRole('button',{name:'Close preparation'}).click();await expect(page.locator('#practice')).toBeEnabled();
+ await boss(page,"ch3-mantle","ERAM");
+ const eramPrep=page.getByRole('dialog',{name:'ERAM',exact:true});await expect(eramPrep).toBeVisible();await expect(eramPrep.getByRole('button',{name:'START BATTLE',exact:true})).toBeEnabled();
+ await eramPrep.getByRole('button',{name:'Close preparation'}).click();await expect(page.locator('#practice')).toBeDisabled();
 });
 test('mobile preparation fits the viewport and retains touch controls',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});await menu(page);

@@ -12,6 +12,11 @@ export class GmPaths{
  private paths=new Map<number,Path>();private nextId=0;
  /** path_add numbers new paths after the game's own path resources. */
  reserve(resources:number){this.nextId=Math.max(this.nextId,resources);}
+ /** Registers an exported game path resource at its resource index. */
+ register(id:number,def:{kind:number;closed:boolean;precision:number;points:readonly (readonly number[])[]}){
+  this.nextId=Math.max(this.nextId,id+1);
+  this.paths.set(id,{kind:def.kind,precision:Math.max(1,Math.min(8,Math.trunc(def.precision))),closed:def.closed,points:def.points.map(([x,y,s])=>point(x,y,s)),nodes:[],length:0,dirty:true});
+ }
  add(){const id=this.nextId++;this.paths.set(id,{kind:0,precision:4,closed:true,points:[],nodes:[],length:0,dirty:true});return id;}
  exists(id:number){return this.paths.has(id);}
  delete(id:number){this.paths.delete(id);}
@@ -23,6 +28,7 @@ export class GmPaths{
  clearPoints(id:number){this.edit(id,p=>{p.points.length=0;});}
  getPointX(id:number,index:number){return this.paths.get(id)?.points[Math.trunc(index)]?.x??0;}
  getPointY(id:number,index:number){return this.paths.get(id)?.points[Math.trunc(index)]?.y??0;}
+ getNodes(id:number):readonly {x:number;y:number}[]{return this.geometry(id)?.nodes??[];}
  private geometry(id:number){
   const p=this.paths.get(id);if(!p||!p.dirty)return p;p.nodes=[];p.length=0;p.dirty=false;
   const add=(v:Point)=>p.nodes.push({...v,l:0});

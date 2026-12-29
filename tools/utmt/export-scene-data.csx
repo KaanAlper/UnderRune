@@ -18,6 +18,7 @@ File.WriteAllText(Path.Combine(output,"scene-data.json"),JsonConvert.SerializeOb
   tileWidth=b.GMS2TileWidth,tileHeight=b.GMS2TileHeight,borderX=b.GMS2OutputBorderX,borderY=b.GMS2OutputBorderY,columns=b.GMS2TileColumns,itemsPerTile=b.GMS2ItemsPerTileCount,
   texture=new{page=Data.EmbeddedTextures.IndexOf(b.Texture.TexturePage),sx=b.Texture.SourceX,sy=b.Texture.SourceY,sw=b.Texture.SourceWidth,sh=b.Texture.SourceHeight,tx=b.Texture.TargetX,ty=b.Texture.TargetY,tw=b.Texture.TargetWidth,th=b.Texture.TargetHeight,bw=b.Texture.BoundingWidth,bh=b.Texture.BoundingHeight}
  }),
- curves=Data.AnimationCurves.Select(c=>new{name=c.Name.Content,channels=c.Channels.ToDictionary(ch=>ch.Name.Content,ch=>new{type=ch.Curve.ToString(),points=ch.Points.Select(p=>new[]{p.X,p.Value,p.BezierX0,p.BezierY0,p.BezierX1,p.BezierY1})})})
+ curves=Data.AnimationCurves.Select(c=>new{name=c.Name.Content,channels=c.Channels.ToDictionary(ch=>ch.Name.Content,ch=>new{type=ch.Curve.ToString(),points=ch.Points.Select(p=>new[]{p.X,p.Value,p.BezierX0,p.BezierY0,p.BezierX1,p.BezierY1})})}),
+ paths=Data.Paths.Select(p=>new{name=p.Name.Content,kind=p.IsSmooth?1:0,closed=p.IsClosed,precision=(int)p.Precision,points=p.Points.Select(pt=>new[]{pt.X,pt.Y,pt.Speed})})
 }));
 Console.WriteLine("Scene data exported; package unchanged.");

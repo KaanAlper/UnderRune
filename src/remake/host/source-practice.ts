@@ -57,6 +57,49 @@ const sethAqua=(name:string,aquaChoice:number,sethChoice:number):SourcePattern=>
   const a=rt.first(O.obj_aqua_enemy);if(a)Object.assign(a,{myattackchoice:aquaChoice,myattackpriority:1,turns:2,talked:2,attacked:aquaChoice<0?1:0,rtimer:0});
   const bc=rt.first(O.obj_battlecontroller);if(bc)bc.attackpriority=aquaChoice>=0?0:-1;
  }});
+const rouxlsCh3=(name:string,phase:number,repeatLaser=false):SourcePattern=>({name,
+ prepare:(e,_g,frame)=>{
+  e.intro=2;e.cardsummon=false;e.dancecon=0;e.yarnendturn=0;e.endcon=0;e.shadowmengetfiredcon=0;
+  if(frame===0){e.phase=phase;e.summoning=true;e.summontimer=0;return false;}
+  return frame>=FIRST&&!e.summoning;
+ },
+ choose:(e,rt,O)=>{
+  Object.assign(e,{phase,usedlaserpointerattack:repeatLaser,myattackpriority:50});
+  const bc=rt.first(O.obj_battlecontroller);if(bc)bc.attackpriority=49;
+  for(const n of ['obj_shadowman_enemy','obj_elnina_enemy_rouxls','obj_lanino_enemy_rouxls'])
+   if(O[n])for(const m of rt.all(O[n]))Object.assign(m,{talked:1,attacked:1,skipattack:true,myattackpriority:0});
+ }});
+const tenna=(name:string,choice:number,opts:{mini?:string;diff?:number;insanity?:boolean}={}):SourcePattern=>({name,prepare:waitFirst,
+ choose:(e,rt)=>{
+  Object.assign(e,{myattackchoice:choice,attackchosen:true,minigameinsanity:!!opts.insanity,haveusedultimate:false,
+   minigametype:opts.mini??'none',difficulty:opts.diff??0,minigametype2:'none',difficulty2:0,minigametype3:'none',difficulty3:0,
+   minigametransition_con:0,minigametransition_timer:0,minigamefailcount:0,minigamefailcountprev:0});
+  if(opts.insanity)rt.globals.monsterhp[e.myself]=Math.floor(rt.globals.monstermaxhp[e.myself]*0.15);
+ }});
+const board4Tenna=(name:string):SourcePattern=>({name,
+ prepare:(e,_g,frame)=>{
+  e.intro=2;e.softintro=false;
+  const a=e.tenna_actor&&typeof e.tenna_actor==='number'?undefined:e.tenna_actor;
+  if(a){a.x=526;a.y=260;a.vspeed=0;}
+  return frame>=FIRST;
+ },
+ choose:(e,rt)=>{
+  const a=typeof e.tenna_actor==='number'?rt.byId(e.tenna_actor):e.tenna_actor;
+  if(a){a.x=526;a.y=260;a.vspeed=0;a.sprite='spr_tenna_point_up';}
+  e.attackchosen=true;e.endcon=0;
+ }});
+const board4Sidekick=(name:string,choice:number):SourcePattern=>({name,
+ prepare:(_e,_g,frame,rt,O)=>{
+  const t=O.obj_tenna_board4_enemy?rt.first(O.obj_tenna_board4_enemy):undefined;
+  if(t){t.intro=2;t.softintro=false;t.talked=1;t.attacked=0;}
+  return frame>=FIRST;
+ },
+ choose:(e,rt,O)=>{
+  e.myattackchoice=choice;e.myattackpriority=50;e.skipattack=false;
+  const t=O.obj_tenna_board4_enemy?rt.first(O.obj_tenna_board4_enemy):undefined;
+  if(t)Object.assign(t,{intro:2,talked:1,attacked:0,rtimer:0,endcon:0});
+  const bc=rt.first(O.obj_battlecontroller);if(bc)bc.attackpriority=49;
+ }});
 const jackenstein=(name:string,choice:number):SourcePattern=>({name,prepare:waitFirst,
  choose:e=>{e.myattackchoice=choice;e.unleash=choice===9?1:0;e.unleashfirstused=1;}});
 const titan=(name:string,choice:number):SourcePattern=>({name,prepare:waitFirst,
@@ -74,6 +117,18 @@ const weatherRematch=(name:string,weather:'rain'|'snow'|'moon'|'sun'|null,mercy=
 const watercooler=(name:string,turns:number,mizzle=false):SourcePattern=>({name,prepare:waitFirst,
  choose:e=>{e.introcon=0;e.amimissmizzle=mizzle;e.turns=turns;e.difficulty=0;e.transformationcon=0;e.begformercyskip=false;}});
 const PATTERNS:Readonly<Record<string,readonly SourcePattern[]>>={
+ 'ch3-114':[rouxlsCh3('Rouxls shoot',1),rouxlsCh3('Yarn Balls',2),rouxlsCh3('Laser Pointer I',3,false),rouxlsCh3('Laser Pointer II',3,true)],
+ 'ch3-121':[tenna('All-Star Cast',0),tenna('Smash Cut',1),tenna('Rimshot Lensflare',2),
+  tenna('Minigame: Cooking',3,{mini:'cooking',diff:0}),tenna('Minigame: Cowboy',3,{mini:'cowboy',diff:0}),
+  tenna('Minigame: Music',3,{mini:'music',diff:0}),tenna('Minigame: Susiezilla',3,{mini:'susiezilla',diff:2}),
+  tenna('Minigame: Battle I',3,{mini:'battle',diff:1}),tenna('Minigame: Battle II',3,{mini:'battle',diff:2}),
+  tenna('Final Episode',3,{mini:'battle',diff:0,insanity:true})],
+ 'ch3-133':[board4Tenna('All-Star Cast')],
+ 'ch3-134':[board4Sidekick('Trumpet',0),board4Sidekick('Saxophone',1),board4Sidekick('Tommy Gun',2),board4Sidekick('Censored pattern',3)],
+ 'ch3-135':[board4Sidekick('Zapper Laser',0)],
+ 'ch3-141':[weatherRematch('Rain forecast','rain',0,'spr_ch3_elnina_umbrella'),weatherRematch('Snow forecast','snow',0,'spr_ch3_elnina_warmhat'),
+  weatherRematch('Moon forecast','moon',0,'spr_ch3_elnina_telescope'),weatherRematch('Sun forecast','sun',0,'spr_ch3_elnina_sunglasses'),
+  weatherRematch('Hyped up I',null,90,'spr_ch3_elnina_umbrella'),weatherRematch('Hyped up II',null,95,'spr_ch3_elnina_umbrella')],
  'ch4-174':[jackenstein('Ghost House I',0),jackenstein('Ghost House II',1),jackenstein('Ghost House III',2),jackenstein('Ghost House IV',3),
   jackenstein('Ghost House V',4),jackenstein('Ghost House VI',5),jackenstein('Ghost House VII',6),jackenstein('Ghost House VIII',7),
   jackenstein('Ghost House IX',8),jackenstein('Unleash (Chase)',9),jackenstein('Final Ghost House',10)],

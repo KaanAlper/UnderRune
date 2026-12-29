@@ -105,7 +105,7 @@ export class Codegen{
   if(name==='argument_count')return 'A.length';if(name==='argument')return 'A';
   const arg=/^argument(\d+)$/.exec(name);if(arg)return `A[${arg[1]}]`;
   if(this.env.constants.has(name))return this.env.constants.get(name);
-  const asset=this.env.assets.get(name);if(asset){this.env.used.add(name);return asset==='object'?`O.${name}`:str(name);}
+  const asset=this.env.assets.get(name);if(asset){this.env.used.add(name);return asset==='object'?`O.${name}`:asset==='path'?String(this.env.pathIndex.get(name)):str(name);}
   if(this.env.scripts.has(name)){this.env.usedScripts.add(name);return `S.${name}`;}
   if(this.env.enums.has(name))return `E.${name}`;
   if(ENGINE.has(name))return `B.get_${name}()`;

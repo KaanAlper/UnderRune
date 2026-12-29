@@ -20,7 +20,7 @@ describe('GameMaker dynamic paths',()=>{
   const rt=fixture(),s=rt.create({name:'test',index:1},400,300),id=line(rt.paths);rt.paths.start(s,id,-25,0,true);expect([s.x,s.y]).toEqual([140,20]);rt.step();expect(s.x).toBe(115);
   rt.paths.end(s);s.hspeed=2;rt.step();expect(s.x).toBe(117);rt.paths.delete(id);expect(rt.paths.exists(id)).toBe(false);
  });
- it('does not introduce path fields on ordinary instances',()=>{const rt=fixture(),s=rt.create({name:'test',index:1},0,0);s.hspeed=3;rt.step();expect(s.x).toBe(3);expect('path_index' in s).toBe(false);});
+ it('leaves ordinary instances off any path (path_index is the built-in -1)',()=>{const rt=fixture(),s=rt.create({name:'test',index:1},0,0);s.hspeed=3;rt.step();expect(s.x).toBe(3);expect(s.path_index).toBe(-1);});
  it('subdivides an open smooth corner, preserving endpoints and symmetry',()=>{
   const p=new GmPaths(),id=p.add();p.setClosed(id,false);p.setKind(id,1);p.setPrecision(id,4);p.addPoint(id,0,0,100);p.addPoint(id,100,100,100);p.addPoint(id,200,0,100);
   expect(p.getX(id,0)).toBe(0);expect(p.getX(id,1)).toBe(200);expect(p.getX(id,0.5)).toBeCloseTo(100,4);expect(p.getY(id,0.5)).toBeCloseTo(75,4);
